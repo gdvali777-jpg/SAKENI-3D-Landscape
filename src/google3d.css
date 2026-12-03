@@ -1,0 +1,29 @@
+html, body { margin: 0; height: 100%; background: #d7d2c8; }
+#view { position: fixed; inset: 0; }
+#view canvas { display: block; width: 100%; height: 100%; }
+#real-map, #note, #card, #attrib { font-family: system-ui, sans-serif; }
+#real-map {
+  position: fixed; top: 16px; left: 16px; z-index: 3;
+  font-size: 16px; font-weight: 650; line-height: 1.2;
+  padding: 10px 16px; border: 0; border-radius: 999px;
+  background: #1c1a17; color: #fff; cursor: pointer;
+}
+#real-map:disabled { opacity: 0.55; cursor: default; }
+#note, #card {
+  position: fixed; z-index: 3; margin: 0;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 8px 12px; border-radius: 8px;
+  background: rgba(28, 26, 23, 0.9); color: #fff;
+  font-size: 13px; line-height: 1.4;
+}
+#note { left: 16px; bottom: 64px; }
+#card { top: 64px; left: 16px; }
+#attrib {
+  position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 3;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 28px; padding: 4px 8px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62); color: #fff;
+  font-size: 11px; line-height: 1.3;
+}
+#attrib img { height: 18px; width: auto; display: block; }
+[hidden] { display: none !important; }

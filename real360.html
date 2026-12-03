@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>ლიბრეტო — დრონის 360</title>
+</head>
+<body>
+  <div id="view"></div>
+  <div id="views" role="group" aria-label="ხედი">
+    <button type="button" data-view="1" aria-pressed="true">ხედი 1</button>
+    <button type="button" data-view="2" aria-pressed="false">ხედი 2</button>
+    <button type="button" data-view="3" aria-pressed="false">ხედი 3</button>
+  </div>
+  <p id="note">იტვირთება…</p>
+  <aside id="card" hidden></aside>
+  <script type="module" src="/src/real360.js"></script>
+</body>
+</html>

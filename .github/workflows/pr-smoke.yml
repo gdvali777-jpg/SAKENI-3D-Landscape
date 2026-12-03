@@ -1,0 +1,33 @@
+name: UI smoke
+
+on:
+  pull_request:
+  # The inventory job starts this with the workflow token. That token cannot
+  # trigger pull_request, and workflow_dispatch is the event it is allowed to start.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: UI smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke
+        run: npx playwright test --config=playwright.smoke.config.js

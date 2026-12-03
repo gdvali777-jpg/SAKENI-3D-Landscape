@@ -1,0 +1,188 @@
+{
+ "renders": {
+  "hero": [
+   1600,
+   2419
+  ],
+  "ext-01": [
+   1080,
+   1600
+  ],
+  "ext-02": [
+   1600,
+   900
+  ],
+  "ext-03": [
+   1243,
+   1600
+  ],
+  "ext-04": [
+   1600,
+   900
+  ],
+  "ext-05": [
+   1600,
+   900
+  ],
+  "ext-06": [
+   1600,
+   900
+  ],
+  "ext-07": [
+   1600,
+   899
+  ],
+  "ext-08": [
+   1062,
+   1600
+  ]
+ },
+ "lobby": [
+  {
+   "file": "lobby/01.webp",
+   "kind": "lobby",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/02.webp",
+   "kind": "lobby",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/03.webp",
+   "kind": "lobby",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/04.webp",
+   "kind": "lobby",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/05.webp",
+   "kind": "lobby",
+   "w": 1600,
+   "h": 2133
+  },
+  {
+   "file": "lobby/06.webp",
+   "kind": "hallway",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/07.webp",
+   "kind": "hallway",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/08.webp",
+   "kind": "pool",
+   "w": 1600,
+   "h": 2060
+  },
+  {
+   "file": "lobby/09.webp",
+   "kind": "pool",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/10.webp",
+   "kind": "pool",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/11.webp",
+   "kind": "gym",
+   "w": 1600,
+   "h": 2060
+  },
+  {
+   "file": "lobby/12.webp",
+   "kind": "gym",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "file": "lobby/13.webp",
+   "kind": "gym",
+   "w": 1600,
+   "h": 900
+  }
+ ],
+ "plans": {
+  "ოტაფი": {
+   "plan_2d": "plans/2d/otafi.webp",
+   "plan_3d": "plans/3d/otafi.webp"
+  },
+  "ნიკოსია": {
+   "plan_2d": "plans/2d/nikosia.webp",
+   "plan_3d": "plans/3d/nikosia.webp"
+  },
+  "მიუსერა": {
+   "plan_2d": "plans/2d/miusera.webp",
+   "plan_3d": "plans/3d/miusera.webp"
+  },
+  "გაგრიფში": {
+   "plan_2d": "plans/2d/gagrifshi.webp",
+   "plan_3d": "plans/3d/gagrifshi.webp"
+  },
+  "ბესლეთი": {
+   "plan_2d": "plans/2d/besleti.webp",
+   "plan_3d": "plans/3d/besleti.webp"
+  },
+  "ბზიფი": {
+   "plan_2d": "plans/2d/bzifi.webp",
+   "plan_3d": "plans/3d/bzifi.webp"
+  },
+  "ფსოუ": {
+   "plan_2d": "plans/2d/fsou.webp",
+   "plan_3d": "plans/3d/fsou.webp"
+  },
+  "რეპრუა": {
+   "plan_2d": "plans/2d/reprua.webp",
+   "plan_3d": "plans/3d/reprua.webp"
+  },
+  "ბავიუ": {
+   "plan_2d": "plans/2d/baviu.webp",
+   "plan_3d": "plans/3d/baviu.webp"
+  },
+  "რიწა": {
+   "plan_2d": "plans/2d/ritsa.webp",
+   "plan_3d": "plans/3d/ritsa.webp"
+  },
+  "ანაკოფია": {
+   "plan_2d": "plans/2d/anakofia.webp",
+   "plan_3d": "plans/3d/anakofia.webp"
+  },
+  "კელასური": {
+   "plan_2d": "plans/2d/kelasuri.webp",
+   "plan_3d": "plans/3d/kelasuri.webp"
+  },
+  "კრუბერა": {
+   "plan_2d": "plans/2d/krubera.webp",
+   "plan_3d": "plans/3d/krubera.webp"
+  },
+  "ანარია": {
+   "plan_2d": "plans/2d/anaria.webp",
+   "plan_3d": "plans/3d/anaria.webp"
+  },
+  "მოქვი": {
+   "plan_2d": "plans/2d/mokvi.webp"
+  }
+ },
+ "sales": {
+  "floors": 28,
+  "units": 386
+ },
+ "interiors": {
+  "finish": 18
+ }
+}

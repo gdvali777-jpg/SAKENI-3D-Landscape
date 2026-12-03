@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <!-- Google Tag Manager GTM-PZ86LNB8, production host only (biograpi.ge container; Sakeni tags fire on sakeni.biograpi.ge only) -->
+  <script>if(location.hostname==='sakeni.biograpi.ge')(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-PZ86LNB8');</script>
+  <meta charset="UTF-8" />
+  <meta name="sakeni-commit" content="%VITE_COMMIT%" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1120" />
+  <meta name="description" content="საკენი — ბიოგრაფი ლივინგის საცხოვრებელი პროექტი საბურთალოზე, ვაჟა-ფშაველას გამზირზე. საცხოვრებელი სართულები 8–35, 386 ბინა." />
+  <meta property="og:title" content="საკენი · Sakeni by Biograpi" />
+  <meta property="og:description" content="საკენი — ბიოგრაფი ლივინგის საცხოვრებელი პროექტი საბურთალოზე, ვაჟა-ფშაველას გამზირზე. საცხოვრებელი სართულები 8–35, 386 ბინა." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ka_GE" />
+  <link rel="canonical" href="https://sakeni.biograpi.ge/" />
+  <meta property="og:url" content="https://sakeni.biograpi.ge/" />
+  <meta property="og:image" content="https://sakeni.biograpi.ge/renders/hero.webp" />
+  <meta property="og:image:width" content="1600" />
+  <meta property="og:image:height" content="2419" />
+  <meta property="og:image:alt" content="საკენი" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>საკენი · Sakeni by Biograpi — 3D</title>
+  <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="./fonts/ping-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./fonts/effra-400.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    (function () {
+      try {
+        if (matchMedia('(max-width: 768px)').matches && sessionStorage.getItem('sakeni-overview') !== 'open')
+          document.documentElement.classList.add('overview-shut');
+      } catch (e) {}
+      var q = location.search;
+      var en = /(?:^|[?&])lang=en(?:&|$)/.test(q);
+      var ru = /(?:^|[?&])lang=ru(?:&|$)/.test(q);
+      if (!en && !ru && !/(?:^|[?&])lang=ka(?:&|$)/.test(q)) {
+        try {
+          var saved = localStorage.getItem('sakeni-lang');
+          en = saved === 'en';
+          ru = saved === 'ru';
+        } catch (e) { en = false; ru = false; }
+      }
+      if (en) document.documentElement.lang = 'en';
+      else if (ru) document.documentElement.lang = 'ru';
+      var explicitRender = /(?:^|[?&])(?:view=render|mode=render)(?:&|$)/.test(q);
+      var deep3d = /(?:^|[?&])view=3d(?:&|$)/.test(q)
+        || /(?:^|[?&])(?:apt|tower|floor)=[^&]/.test(q)
+        || /(?:^|[?&])view=(?:block|floor|towers|neighborhood)(?:&|$)/.test(q)
+        || /(?:^|[?&])bg=real(?:&|$)/.test(q)
+        || /(?:^|[?&])filters=1(?:&|$)/.test(q)
+        || /(?:^|[?&])webgl=0(?:&|$)/.test(q)
+        || /(?:^|[?&])quality=(?:low|high)(?:&|$)/.test(q)
+        || /(?:^|[?&])light=[^&]/.test(q);
+      if (!explicitRender && deep3d) {
+        document.documentElement.classList.add('boot-3d');
+        return;
+      }
+      document.documentElement.classList.add('boot-render');
+      var l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
+      l.href = './renders/hero.webp';
+      document.head.appendChild(l);
+    })();
+  </script>
+</head>
+<body>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PZ86LNB8" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<main id="app">
+  <div id="viewport" role="region" tabindex="0" aria-label="3D ხედი. გადაათრიე დასატრიალებლად, ორი თითით ან სქროლით — მასშტაბი."></div>
+  <div id="isometry-view" hidden>
+    <div class="iso-stage">
+      <img src="./renders/sakeni-facade.webp" alt="" width="1160" height="1220" />
+      <svg id="iso-svg" viewBox="0 0 1160 1220" aria-hidden="false"></svg>
+    </div>
+    <div id="iso-tip" class="iso-tip" hidden></div>
+  </div>
+  <div id="iso-pois" hidden></div>
+  <p id="scene-legend" class="floor-legend"><span><i class="is-free" aria-hidden="true"></i><span data-i18n="floorLegendGreen">თავისუფალი</span></span><span><i class="is-sold" aria-hidden="true"></i><span data-i18n="floorLegendRed">გაყიდული</span></span></p>
+  <div id="render-view" hidden>
+      <img id="render-blur" class="render-blur" alt="" aria-hidden="true" width="1600" height="900" />
+    <div id="render-stage">
+      <img id="render-img" alt="" width="1600" height="900" fetchpriority="high" />
+      <img id="render-fade" alt="" aria-hidden="true" width="1600" height="900" />
+      <svg id="render-svg" aria-hidden="false"></svg>
+    </div>
+    <div class="render-vignette" aria-hidden="true"></div>
+    <p id="render-ph" class="render-ph" hidden>Placeholder</p>
+    <button type="button" id="render-floors" class="chip" hidden>სართულების სია</button>
+    <p id="floor-legend" class="floor-legend" hidden><span><i class="is-free" aria-hidden="true"></i><span data-lg>თავისუფალი</span></span><span><i class="is-sold" aria-hidden="true"></i><span data-lr>გაყიდული</span></span></p>
+    <div id="render-tip" class="render-tip" hidden></div>
+    <div class="render-panel">
+      <button type="button" id="render-filters-open" class="render-filters-open" hidden></button>
+      <form id="render-filters" class="render-filters"></form>
+    </div>
+    <div id="render-places" class="render-places" role="list" hidden></div>
+    <div class="day-night" role="group" id="day-night" hidden>
+      <button type="button" id="day-mode" aria-pressed="true">დღე</button>
+      <button type="button" id="night-mode" aria-pressed="false">ღამე</button>
+    </div>
+    <div class="render-spin">
+      <button type="button" data-spin="-1" data-i18n-aria="spinPrev">‹</button>
+      <div id="render-dots" class="render-dots"></div>
+      <button type="button" data-spin="1" data-i18n-aria="spinNext">›</button>
+      <span id="render-frame-label" class="render-frame-label"></span>
+    </div>
+  </div>
+  <script>
+    if (document.documentElement.classList.contains('boot-render')) {
+      document.getElementById('app').classList.add('is-render', 'render-armed');
+      var view = document.getElementById('render-view');
+      var img = document.getElementById('render-img');
+      view.hidden = false;
+      img.src = './renders/hero.webp';
+      img.width = 1600;
+      img.height = 2419;
+      img.alt = 'Sakeni';
+      view.style.background = 'url("' + img.src + '") center / contain no-repeat #9a887c';
+      var blur = document.getElementById('render-blur');
+      if (blur) blur.src = img.src;
+    }
+    if (document.documentElement.classList.contains('boot-3d')) {
+      document.getElementById('app').classList.add('render-armed');
+    }
+  </script>
+  <div id="poster-3d" class="poster-3d" aria-hidden="true"></div>
+  <div id="labels"></div>
+
+  <header class="header">
+    <a class="brand" href="https://biograpi.ge/ka/sakeni" target="_blank" rel="noopener"><img class="logo" src="./brand/logo.webp" alt="SAKENI BY BIOGRAPI" width="683" height="177"></a>
+    <nav class="header-nav" aria-label="ნავიგაცია">
+      <div id="block-picker" class="block-picker">
+        <div id="block-menu-root" class="render-blocks">
+          <button type="button" id="block-btn" class="render-block-btn" aria-haspopup="true" aria-expanded="false" aria-controls="block-menu" aria-label="ბლოკები">ბლოკები ▾</button>
+          <div id="block-menu" class="render-block-menu" role="radiogroup" hidden></div>
+        </div>
+        <div class="places-wrap">
+          <button type="button" id="places-btn" class="places-btn" aria-expanded="false" aria-controls="places-panel">ინფრასტრუქტურა</button>
+          <div id="places-panel" class="places-panel" hidden>
+            <p id="places-title" class="places-title">ინფრასტრუქტურა</p>
+            <div id="places-cats" class="places-cats" role="group"></div>
+            <button type="button" id="places-list-toggle" class="places-list-toggle" aria-expanded="false"></button>
+            <ul id="places-list" class="places-list" hidden></ul>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <div class="header-right">
+      <button id="view-toggle" class="chip view-switch to-3d" type="button" aria-pressed="true">
+        <svg class="ico-3d" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2.5 4 7v10l8 4.5 8-4.5V7L12 2.5Zm0 2.3 5.2 2.9L12 10.6 6.8 7.7 12 4.8ZM6 9.2l5 2.8v6.3l-5-2.8V9.2Zm12 0v6.3l-5 2.8v-6.3l5-2.8Z"/></svg>
+        <svg class="ico-render" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2v8h16V8H4Zm2 6.2 2.4-3 1.7 2.1L13.4 9 18 14H6Z"/></svg>
+        <span class="view-label">3D</span>
+      </button>
+      <script>
+        if (document.documentElement.classList.contains('boot-3d')) {
+          var viewToggle = document.getElementById('view-toggle');
+          var viewLabel = viewToggle && viewToggle.querySelector('.view-label');
+          if (viewToggle) viewToggle.classList.remove('to-3d');
+          if (viewLabel) {
+            var htmlLang = document.documentElement.lang;
+            viewLabel.textContent = htmlLang === 'en' ? 'Render' : htmlLang === 'ru' ? 'Рендер' : 'რენდერი';
+          }
+        }
+      </script>
+      <button id="filter-open" class="chip" data-i18n="filters"></button>
+      <button id="about-open" class="chip icon-i" type="button" aria-label="პროექტის შესახებ">i</button>
+      <button id="lang" class="chip lang" aria-label="EN, ინგლისურზე გადართვა"></button>
+      <div id="map-share">
+        <a id="map-open" class="map-share-btn" href="https://www.google.com/maps/search/?api=1&amp;query=41.7083441,44.7755257" target="_blank" rel="noopener" aria-label="Google Maps"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#d9714f"/><path fill="#1a1120" d="M20 8.2c-4.3 0-7.7 3.3-7.7 7.5 0 5.6 7.7 16.1 7.7 16.1s7.7-10.5 7.7-16.1c0-4.2-3.4-7.5-7.7-7.5zm0 10.1a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4z"/></svg></a>
+        <button id="map-share-btn" class="map-share-btn" type="button" aria-label="გაზიარება"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#d9714f"/><path fill="#1a1120" d="M21.5 11h7v7h-2.2v-3.2l-8.2 8.2-1.6-1.6 8.2-8.2H21.5V11zM13.5 15H19v2.2h-4.3v8.6h8.6V21H25.5v5.8a1.2 1.2 0 0 1-1.2 1.2h-10.8a1.2 1.2 0 0 1-1.2-1.2V16.2a1.2 1.2 0 0 1 1.2-1.2z"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div id="bg-switch" class="bg-switch" hidden role="group">
+    <button type="button" data-pano="1" aria-pressed="false">1</button>
+    <button type="button" data-pano="2" aria-pressed="false">2</button>
+    <button type="button" data-pano="3" aria-pressed="false">3</button>
+    <button type="button" data-pano="standard" data-i18n="bgStandard" aria-pressed="false"></button>
+  </div>
+
+  <section id="intro" class="intro panel">
+    <div class="intro-top">
+      <button type="button" id="intro-toggle" class="intro-toggle" aria-expanded="true"><span class="intro-chev" aria-hidden="true"></span></button>
+      <button type="button" id="intro-close" class="x" aria-label="დახურვა">×</button>
+    </div>
+    <div class="intro-keep">
+      <h1><span data-i18n="title">საკენი</span> <em data-i18n="titleSub">საბურთალო</em></h1>
+      <p id="intro-avail" class="intro-avail"></p>
+      <div class="intro-actions">
+        <button id="start" class="primary" data-i18n="explore">აირჩიე ბინა</button>
+        <button id="intro-tour" type="button" class="tour-cta btn-secondary" data-i18n="tour" data-tour-view="1">360° ხედი</button>
+      </div>
+    </div>
+    <div class="intro-more">
+    <p class="eyebrow" data-i18n="address">ვაჟა-ფშაველას გამზ. N25, საბურთალო, თბილისი</p>
+    <p class="intro-copy" data-i18n="introCopy">ბიოგრაფი ლივინგის პროექტი საბურთალოზე, ვაჟა-ფშაველას გამზირზე, მეტრო „სამედიცინო უნივერსიტეტთან“: საცხოვრებელი სართულები 8–35, 386 ბინა.</p>
+    <div class="stats">
+      <div><strong>386</strong><small data-i18n="statTowers"></small></div>
+      <div><strong>28</strong><small data-i18n="statFloors"></small></div>
+      <div><strong>14</strong><small data-i18n="statMall"></small></div>
+      <div><strong>3</strong><small data-i18n="statGreen"></small></div>
+    </div>
+    <p class="stat-src"><a id="stat-src" href="https://biograpi.ge/ka/sakeni" target="_blank" rel="noopener"><span data-i18n="statSrc"></span></a></p>
+    <button type="button" id="intro-about" class="text-link" data-i18n="aboutRenders"></button>
+    </div>
+  </section>
+  <script>
+    if (document.documentElement.lang === 'en') {
+      var enText = {
+        title: 'Sakeni',
+        titleSub: 'Saburtalo',
+        explore: 'Find an apartment',
+        tour: '360° View',
+        address: 'Vazha-Pshavela Ave. N25, Saburtalo, Tbilisi',
+        introCopy: 'A Biograpi Living project in Saburtalo, on Vazha-Pshavela Avenue by Medical University metro: residential floors 8–35, 386 apartments.',
+        statTowers: 'Apartments',
+        statFloors: 'Residential floors',
+        statMall: 'Apartments a floor',
+        statGreen: 'm ceiling height',
+        aboutRenders: 'About the project and renders',
+        statSrc: 'Source: info card'
+      };
+      Object.keys(enText).forEach(function (key) {
+        document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
+          el.textContent = enText[key];
+        });
+      });
+    }
+  </script>
+
+  <nav id="crumbs" class="crumbs" hidden aria-label="Explorer"></nav>
+  <aside id="explorer" class="explorer panel" hidden>
+    <div class="explorer-bar">
+      <button type="button" id="explorer-handle" class="drag-handle" aria-expanded="true"></button>
+      <button type="button" id="explorer-close" class="x">×</button>
+    </div>
+    <div id="explorer-body" class="explorer-body"></div>
+  </aside>
+  <div id="apt-backdrop" class="apt-backdrop" hidden></div>
+  <aside id="apt-card" class="apt-card panel sheet" hidden></aside>
+  <aside id="filters" class="filters panel sheet" hidden aria-label="Filters"></aside>
+  <aside id="place-card" class="place-card panel" hidden></aside>
+
+  <aside class="layers panel" id="layers">
+    <button id="layers-toggle" class="panel-heading" aria-expanded="false" aria-controls="layer-options" aria-label="რუკის ფენები"><span class="layers-ico" aria-hidden="true"></span><span data-i18n="layers"></span></button>
+    <button type="button" id="project-panel" class="panel-heading" aria-expanded="false" aria-controls="intro"><span data-i18n="title">საკენი</span></button>
+    <div id="layer-options" hidden>
+      <label><input type="checkbox" data-layer="buildings" checked /> <span data-i18n="lBuildings"></span></label>
+      <label><input type="checkbox" data-layer="vegetation" checked /> <span data-i18n="lTrees"></span></label>
+      <label><input type="checkbox" data-layer="labels" checked /> <span data-i18n="lLabels"></span></label>
+    </div>
+  </aside>
+
+  <nav class="tools panel" aria-label="Camera">
+    <button id="tour-cam" type="button" data-tour-view="1" data-i18n-aria="tour">360°</button>
+    <button id="zoom-in" data-i18n-aria="zoomIn">+</button>
+    <button id="zoom-out" data-i18n-aria="zoomOut">−</button>
+    <button id="rotate" data-i18n-aria="rotate" aria-pressed="false">⟳</button>
+    <button id="reset" data-i18n-aria="resetView">⌂</button>
+  </nav>
+
+  <div class="map-meta"><div class="north" aria-hidden="true"><span>N</span><svg id="needle" viewBox="0 0 40 40"><path d="m20 4 8 27-8-6-8 6Z" fill="currentColor"/></svg></div></div>
+
+  <footer><span data-i18n="attribution"></span> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></footer>
+
+  <div id="call-fab" class="call-fab">
+    <div id="call-fab-links" class="call-fab-links" hidden>
+      <a id="call-fab-wa" href="https://api.whatsapp.com/send?phone=995577353581" target="_blank" rel="noopener noreferrer" data-call="fab" data-via="whatsapp">WhatsApp</a>
+      <a id="call-fab-tel" href="tel:+995322500505" data-call="fab" data-via="tel" data-keep-label>0322 500 505</a>
+    </div>
+    <button type="button" id="call-fab-btn" class="call-fab-btn" aria-expanded="false" aria-controls="call-fab-links" aria-label="დარეკვა"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 7a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.6 1 1 0 0 1-.25 1L6.6 10.8z"/></svg></button>
+  </div>
+
+  <div id="hint" class="hint" hidden><p></p><button id="hint-ok" class="hint-x" type="button" aria-label="დახურვა">×</button></div>
+  <div id="loading" class="mini" role="status"><img class="logo" src="./brand/logo.webp" alt="SAKENI BY BIOGRAPI"><p data-i18n="loading"></p><div class="bar"><i></i></div></div>
+  <div id="announce" class="sr-only" aria-live="polite"></div>
+
+  <dialog id="about"></dialog>
+  <dialog id="lead"></dialog>
+  <dialog id="tour" aria-modal="true">
+    <div id="tour-stage"></div>
+    <div class="tour-bar"><button type="button" id="tour-close" class="primary"></button></div>
+    <div class="tour-switch" role="group"></div>
+    <p class="tour-status" role="status" hidden></p>
+  </dialog>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

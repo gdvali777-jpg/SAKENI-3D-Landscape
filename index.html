@@ -30,6 +30,11 @@
           document.documentElement.classList.add('overview-shut');
       } catch (e) {}
       var q = location.search;
+      // Landing: the 3D view of the tower with the floor list (view=block). A link that names its own view keeps it.
+      if (!/(?:^|[?&])(?:view|mode|apt|tower|floor|block|filters|bg|webgl|quality|light)=/.test(q)) {
+        q = '?view=block&tower=SK&block=SK' + (q ? '&' + q.slice(1) : '');
+        try { history.replaceState(history.state, '', location.pathname + q + location.hash); } catch (e) {}
+      }
       var en = /(?:^|[?&])lang=en(?:&|$)/.test(q);
       var ru = /(?:^|[?&])lang=ru(?:&|$)/.test(q);
       if (!en && !ru && !/(?:^|[?&])lang=ka(?:&|$)/.test(q)) {

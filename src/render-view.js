@@ -733,6 +733,9 @@ export async function createRenderView(opts) {
       if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return paint;
     }
     if (stack.some((el) => el.classList?.contains('tower-roof'))) return null;
+    // Sloped bands (a corner view) have tall boxes, so a point inside a band's own shape wins first.
+    const inside = [...svg.querySelectorAll('.floor-band')].find((el) => insidePoly(el, x, y));
+    if (inside) return inside;
     const bands = [...svg.querySelectorAll('.floor-band')];
     let best = null;
     let bestD = Infinity;

@@ -48,7 +48,7 @@ What is approximate:
 
 Explorer: floor, then apartment. The apartment card shows the 2D/3D plan, area, type, status, a price only when the apartment is available, the official floor and apartment PDFs, and the two finish options (Halo, bright; Eclipse, dark). The project panel has the lobby, hallway, pool and gym renders, renders and the info-card facts, starting with location and amenities. There is no exterior film and no drone set.
 
-The site opens on the 3D view of the tower with the floor list (`?view=block&tower=SK&block=SK`); a bare address is rewritten to it before boot, and a link that names its own view keeps it. The render view (`?view=render`) shows render.ge render 01 of the Vazha-Pshavela Ave facade. Each floor band is green for the share of free apartments and red for the rest.
+The site opens on the 3D view of the tower with the floor list (`?view=block&tower=SK&block=SK`); a bare address is rewritten to it before boot, and a link that names its own view keeps it. The render view (`?view=render`) shows the aerial photomontage over Vazha-Pshavela Ave (2025.08.04, montage 1). Each floor band is green for the share of free apartments and red for the rest.
 
 Deep links: `?view=floor&tower=SK&floor=24`, `?apt=SK-24-221`, `?lang=ka|en|ru`, `?view=3d`, `?light=night`.
 

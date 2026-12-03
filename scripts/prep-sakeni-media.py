@@ -61,11 +61,11 @@ def renders():
     out = PUB / 'renders'
     ext = SRC / 'Exterior'
     sizes = {}
-    # Hero: render.ge 01, the frontal street view of the whole tower (May 2024).
-    im = Image.open(ext / '2024.05.15_Renders by render.ge' / '01.jpg')
-    sizes['hero'] = webp(im, out / 'hero.webp', 1600, 2420, 82)
-    webp(im, out / 'hero-1280.webp', 1280, 1940, 80)
-    webp(im, out / 'hero-thumb.webp', 320, 480, 70)
+    # Hero: the aerial photomontage over Vazha-Pshavela Ave (2025.08.04, montage 1), chosen by Gaga.
+    im = Image.open(ext / '2025.08.04_Sakeni_Renders' / 'montage_1_final_v2.png')
+    sizes['hero'] = webp(im, out / 'hero.webp', 1920, 1920, 84)
+    webp(im, out / 'hero-1280.webp', 1280, 1280, 80)
+    webp(im, out / 'hero-thumb.webp', 400, 400, 70)
     shots = (
         ('ext-01', ext / '2024.05.15_Renders by render.ge' / '03.jpg'),
         ('ext-02', ext / '2024.05.15_Renders by render.ge' / '02.jpg'),
@@ -73,7 +73,6 @@ def renders():
         ('ext-04', ext / '2024.05.15_Renders by render.ge' / '08.jpg'),
         ('ext-05', ext / '2024.05.15_Renders by render.ge' / '07.jpg'),
         ('ext-06', ext / '2024.08.09_Photomontage' / 'Sakeni_Views-6.jpg'),
-        ('ext-07', ext / '2025.08.04_Sakeni_Renders' / 'montage_1_final_v2.png'),
         ('ext-08', ext / '2024.11.11_Sakeni_Seasonal' / 'AutumnInSakeni.png'),
     )
     for key, path in shots:

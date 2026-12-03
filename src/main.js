@@ -1743,7 +1743,6 @@ const GALLERY_RENDERS = [
   { file: 'renders/ext-04.webp', thumb: 'renders/ext-04-thumb.webp' },
   { file: 'renders/ext-05.webp', thumb: 'renders/ext-05-thumb.webp' },
   { file: 'renders/ext-06.webp', thumb: 'renders/ext-06-thumb.webp' },
-  { file: 'renders/ext-07.webp', thumb: 'renders/ext-07-thumb.webp' },
   { file: 'renders/ext-08.webp', thumb: 'renders/ext-08-thumb.webp' },
 ];
 function lobbySlides() {

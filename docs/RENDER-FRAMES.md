@@ -1,7 +1,9 @@
 # Render frame
 
-The `?view=render` view shows one still, `hero` (render.ge 01, May 2024, the frontal street view of the Vazha-Pshavela Ave facade), with an SVG band for each residential floor (8–35). It is a stop-frame, not a 360° turn.
+The `?view=render` view shows one still, `hero`: the aerial photomontage over Vazha-Pshavela Ave (Exterior / 2025.08.04_Sakeni_Renders / montage_1_final_v2, 1920 × 1079). It has an SVG band for each residential floor (8–35) and is a stop-frame, not a 360° turn.
 
-The viewer reads `public/data/render-frames.json`: `floorMin` 8, `floorMax` 35, one frame with the tower polygon in image pixels (1600 × 2419). The polygon runs from the slab under the penthouse level (y 495) to the bottom of floor 8 (y 1672). Floor bands are spaced evenly between them. Each band is filled green for the share of available apartments on that floor and red for the rest (`src/floor-match.js`).
+The tower is seen from above and to the side, so the floor lines slope. `frame.edges.SK` gives three edges measured on the balcony slab tops: the left edge (x 958), the near corner (x 1000) and the right edge (x 1228 to 1213). Each runs from the slab under the penthouse level (top of floor 35) to the slab under floor 8. Each floor is the band between the same fractions along all three edges, spaced with `floorK` -0.17: upper floors are nearer the camera, so they are a little taller. The bands follow the slabs to within about 1 px.
 
-To add a frame, put the WebP under `public/renders/`, add an entry with the tower corners for the new camera, and check the bands against the render at 1440, 768 and 390 px wide.
+A click picks the band whose own shape holds the point (`floorAtPoint` in `src/render-view.js`), so the sloped bands open the right floor. Each band is green for the share of available apartments on that floor and red for the rest (`src/floor-match.js`).
+
+To add a frame, put the WebP under `public/renders/`, measure the slab tops on each edge, and check the bands against the render at 1440, 768 and 390 px wide.

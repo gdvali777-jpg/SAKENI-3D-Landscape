@@ -13,8 +13,8 @@
  * Then set INVENTORY.mode = 'api' and INVENTORY.url to that route (or pass ?inventory=<url>).
  */
 export const INVENTORY = {
-  mode: 'static',                    // 'static' (sample data) | 'api' (live, read-only)
-  url: '/api/sakeni/inventory',       // placeholder — nothing is deployed here yet
+  mode: 'api',                       // live status/price: hourly Bitrix24 sync -> data/inventory.json (read-only)
+  url: `${import.meta.env.BASE_URL}data/inventory.json`,
   refreshMs: 60000,
 };
 
@@ -99,7 +99,7 @@ export async function loadApartments(base = import.meta.env.BASE_URL) {
 }
 
 export async function applyLive(doc, url) {
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-cache' });
   if (!res.ok) throw new Error(`inventory ${res.status}`);
   const rows = (await res.json()).map(mapBitrixItem);
   const byId = new Map(doc.apartments.map((a) => [a.id, a]));

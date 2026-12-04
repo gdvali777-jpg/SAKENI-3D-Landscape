@@ -8,6 +8,7 @@
  * The webhook is never written to any file, log or page. Prices are kept only for
  * available / queue units (the site hides all others).
  *
+ * Reads only catalog products (project, floor, number, status, price): no contacts, deals or client data.
  * Safety:
  *   - only list/get methods are allowed (see ALLOWED); nothing can be changed in Bitrix24;
  *   - if the secret is missing the script does nothing (exit 0) and the site keeps its snapshot;
@@ -107,10 +108,10 @@ for (const p of products) {
   if (blocks.size > 1) {
     const raw = P.block ? read(p, 'block') : null;
     block = blockMap[norm(raw)] ?? (blocks.has(String(raw).trim()) ? String(raw).trim() : null);
-    if (!block) { unmatched.push(`${p.NAME}: block "${raw}"`); continue; }
+    if (!block) { unmatched.push(`block "${raw}"`); continue; }
   }
   const a = siteBy.get(key(block, read(p, 'floor'), read(p, 'number')));
-  if (!a) { unmatched.push(`${p.NAME}: ${block} fl ${read(p, 'floor')} no ${read(p, 'number')}`); continue; }
+  if (!a) { unmatched.push(`${block} fl ${read(p, 'floor')} no ${read(p, 'number')}`); continue; }
   const status = STATUS.get(norm(read(p, 'status')));
   if (!status) { unknownStatus++; continue; }
   const row = { id: a.id, status };

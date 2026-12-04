@@ -3,8 +3,6 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '23 * * * *'   # hourly: refresh apartment status/price from Bitrix24
   workflow_dispatch:
 
 permissions:

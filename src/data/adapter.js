@@ -12,7 +12,7 @@
  */
 export const INVENTORY = {
   mode: 'api',                       // live status/price from data/inventory.json (Bitrix24 sync on manual run / push to main)
-  url: `${import.meta.env.BASE_URL}data/inventory.json`,
+  url: `${import.meta.env?.BASE_URL ?? "/"}data/inventory.json`,
   refreshMs: 60000,
 };
 

@@ -13,7 +13,7 @@
  *   - only list/get methods are allowed (see ALLOWED); nothing can be changed in Bitrix24;
  *   - if the secret is missing the script does nothing (exit 0) and the site keeps its snapshot;
  *   - if too few apartments match, or Bitrix returns nothing, the file is NOT written (exit 1);
- *   - a failed run never removes or overwrites a previous good deployment.
+ *   - with the secret set, any failure exits 1: the build stops and the live site stays as it was.
  *
  * Usage: node scripts/refresh-inventory.mjs [--dry] [--fixture file.json]
  */
@@ -28,6 +28,12 @@ const HOOK = (process.env.BITRIX_WEBHOOK_URL || '').trim().replace(/\/?$/, '/');
 const OUT = 'public/data/inventory.json';
 const ALLOWED = new Set(['crm.productsection.list', 'crm.product.list', 'crm.product.property.list', 'crm.product.property.get']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Errors are printed without the webhook URL or any other URL, and always exit 1 (stops the build).
+const scrub = (m) => { let t = String(m); if (HOOK.length > 1) t = t.split(HOOK).join('***'); return t.replace(/https?:\/\/\S+/g, '<url>'); };
+const fail = (e) => { console.error(`Bitrix24 sync failed: ${scrub(e?.message ?? e)}`); process.exit(1); };
+process.on('uncaughtException', fail);
+process.on('unhandledRejection', fail);
 
 if (!FIXTURE && HOOK === '/') {
   console.log('BITRIX_WEBHOOK_URL is not set: skipping the Bitrix24 sync. The site keeps its snapshot data.');
@@ -93,7 +99,7 @@ const read = (prod, k) => { const raw = flat(prod[`PROPERTY_${P[k].ID}`]); retur
 
 // 3. products of the project
 let products = [];
-for (const id of ids) products.push(...await all('crm.product.list', { filter: { SECTION_ID: id }, select: ['ID', 'NAME', 'PRICE', 'CURRENCY_ID', 'SECTION_ID', 'PROPERTY_*'] }));
+for (const id of ids) products.push(...await all('crm.product.list', { filter: { SECTION_ID: id }, select: ['ID', 'PRICE', 'CURRENCY_ID', 'SECTION_ID', 'PROPERTY_*'] }));
 if (!products.length) throw new Error(`Bitrix returned no products for ${cfg.section}`);
 
 // 4. match against the site's apartments

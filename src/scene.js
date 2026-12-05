@@ -1533,11 +1533,15 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     const canvas = renderer.domElement.getBoundingClientRect();
     const inMiddle = (rect) => rect.width > 8 && rect.height > 8 && rect.right > canvas.left + canvas.width * 0.28 && rect.left < canvas.left + canvas.width * 0.72;
     let top = 8;
-    for (const sel of ['.header', '#crumbs', '#scene-range']) {
+    for (const sel of ['.header', '#crumbs', '#scene-range', '#scene-legend']) {
       const el = document.querySelector(sel);
       if (!el || el.hidden) continue;
       const r = el.getBoundingClientRect();
       if (r.bottom <= canvas.top || r.top > canvas.top + canvas.height * 0.55) continue;
+      if (sel === '#scene-legend') {
+        if (r.height > 8) top = Math.max(top, r.bottom - canvas.top + 4);
+        continue;
+      }
       if (sel !== '.header' && !inMiddle(r)) continue;
       top = Math.max(top, r.bottom - canvas.top + 4);
     }
@@ -1597,7 +1601,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
       const spanPx = view.yBot - view.yTop;
       const mid = (view.yTop + view.yBot) / 2;
       aimY -= Math.min(22, Math.max(-22, (mid - (topLimit + botLimit) / 2) * (span / spanPx)));
-      const target = Math.min(avail, Math.max(floors * 27, avail * 0.88));
+      const target = Math.min(avail, Math.max(floors * 27, avail * 0.78));
       if (view.yTop < topLimit || view.yBot > botLimit || spanPx > avail) dist *= Math.max(1.06, spanPx / Math.max(40, avail - 4));
       else if (spanPx < target - 6) dist *= Math.max(0.94, spanPx / target);
     }

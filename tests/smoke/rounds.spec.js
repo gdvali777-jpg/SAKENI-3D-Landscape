@@ -603,6 +603,41 @@ test('english and russian range labels', async ({ page }, info) => {
   await expect(page.locator('#floor-range')).toHaveText('Этажи 9–18');
 });
 
+test('infrastructure sits in the bottom bar, after the project name', async ({ page }) => {
+  await page.goto('/?view=3d');
+  await page.locator('#viewport canvas').waitFor({ timeout: 50000 });
+  const order = await page.evaluate(() => {
+    const bar = document.querySelector('#layers');
+    const ids = [...bar.children].map((el) => el.id || el.querySelector('button')?.id).filter(Boolean);
+    const burger = document.querySelector('#layers-toggle').getBoundingClientRect();
+    const name = document.querySelector('#project-panel').getBoundingClientRect();
+    const infra = document.querySelector('#places-btn').getBoundingClientRect();
+    const block = document.querySelector('#block-btn').getBoundingClientRect();
+    return {
+      ids,
+      nameShown: name.width > 0 && name.height > 0,
+      nameAfterBurger: name.left >= burger.right - 4 && Math.abs(name.top - burger.top) < 16,
+      infraAfterName: infra.left >= name.right - 4 && Math.abs(infra.top - name.top) < 16,
+      infraInBar: infra.left >= burger.right - 4 && Math.abs(infra.top - burger.top) < 16,
+      blockStaysUp: block.bottom < burger.top - 8,
+    };
+  });
+  expect(order.ids.slice(0, 3)).toEqual(['layers-toggle', 'project-panel', 'places-btn']);
+  expect(order.blockStaysUp).toBe(true);
+  expect(order.infraInBar).toBe(true);
+  if (order.nameShown) expect(order.nameAfterBurger && order.infraAfterName).toBe(true);
+  await page.locator('#places-btn').click();
+  await expect(page.locator('#places-btn')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#places-panel')).toBeVisible();
+});
+
+test('the 3D model highlights the nearest place in each default category', async ({ page }) => {
+  await page.goto('/?view=3d');
+  await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('done'), null, { timeout: 50000 });
+  const ids = await page.locator('#labels .poi.poi-on').evaluateAll((els) => els.map((el) => el.dataset.poi).sort());
+  expect(ids).toEqual(['bus-chiladze', 'metro', 'school64']);
+});
+
 test('phone: Sakeni sits beside the burger and the overview starts closed', async ({ page }, info) => {
   test.skip(info.project.name === 'desktop', '768 and below');
   await page.goto('/?view=3d');

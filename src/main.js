@@ -1828,7 +1828,7 @@ function renderLabels() {
 function makeLabels(S) {
   const root = $('#labels');
   for (const p of POIS) {
-    const el = document.createElement('div'); el.className = `label poi ${p.cat}`; el.dataset.len = '12';
+    const el = document.createElement('div'); el.className = `label poi ${p.cat}`; el.dataset.poi = p.id; el.dataset.len = '12';
     el.innerHTML = `<button type="button"><i class="poi-ico">${POI_ICON[p.cat] || ''}</i><span class="poi-name"></span><span class="poi-min"></span></button>`;
     el.querySelector('button').addEventListener('click', () => focusPoi(p)); root.appendChild(el); labelEls.push({ el, poi: p });
     S.addLabel(el, { x: p.x, y: 6, z: p.z }, 4, false);
@@ -1902,7 +1902,7 @@ function paintIsoPois() {
   const root = $('#isometry-view');
   if (!box || !root) return;
   const hideAll = app.classList.contains('hide-labels') || app.classList.contains('is-render') || renderMode;
-  const rows = POIS.filter((p) => enabledCats.has(p.cat));
+  const rows = mapPlaces();
   box.hidden = hideAll || !rows.length;
   if (box.hidden) { closePoiPop(); return; }
   const L = getLang();
@@ -1920,6 +1920,7 @@ function paintIsoPois() {
 }
 function focusPoi(p) {
   state.hotPoi = p.id;
+  if (!renderMode) syncPoi();
   labelEls.forEach(({ el, poi }) => { if (poi) el.classList.toggle('is-hot', poi.id === p.id); });
   if (renderMode) { showPlace(p); return; }
   const btn = document.querySelector(`#iso-pois [data-poi="${p.id}"]`);
@@ -2065,6 +2066,22 @@ function hasWebGL() { return !!(window.WebGL2RenderingContext || window.WebGLRen
 
 const PLACE_ORDER = ['school', 'park', 'kinder', 'health', 'shop', 'bus', 'metro', 'bank', 'church'];
 const enabledCats = new Set(['metro', 'school', 'bus']);
+// On the 3D model, each enabled category shows its nearest existing place.
+// The default set is metro, school and bus, so three places are highlighted.
+function mapPlaces() {
+  const best = new Map();
+  for (const p of POIS) {
+    if (!enabledCats.has(p.cat)) continue;
+    const cur = best.get(p.cat);
+    if (!cur || p.m < cur.m) best.set(p.cat, p);
+  }
+  const rows = [...best.values()];
+  if (state.hotPoi) {
+    const extra = POIS.find((p) => p.id === state.hotPoi && enabledCats.has(p.cat));
+    if (extra && !rows.some((p) => p.id === extra.id)) rows.push(extra);
+  }
+  return rows;
+}
 let placesOpen = false;
 let placesListOpen = false;
 // Render view has no map to pin places on, so the chosen categories show as cards over the still.
@@ -2128,7 +2145,7 @@ function syncPoi() {
   const hideAll = app.classList.contains('hide-labels');
   labelEls.forEach(({ el, poi }) => {
     if (!poi) return;
-    const on = enabledCats.has(poi.cat) && !hideAll;
+    const on = mapPlaces().some((p) => p.id === poi.id) && !hideAll;
     el.hidden = !on;
     el.classList.toggle('poi-on', on);
   });

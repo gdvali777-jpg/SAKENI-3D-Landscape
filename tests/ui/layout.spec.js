@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { open3d, openRender, boxes, overlapPairs } from './helpers.js';
 
-const CHROME_3D = ['.brand', '#block-btn', '#places-btn', '.header-right', '#intro', '.layers', '.tools', '.map-meta .north', 'footer', '#hint'];
+const CHROME_3D = ['.brand', '#block-btn', '.header-right', '#intro', '.layers', '.tools', '.map-meta .north', 'footer', '#hint'];
 
 test('3D: chrome elements never overlap and stay inside the viewport', async ({ page }) => {
   await open3d(page);
@@ -19,7 +19,7 @@ test('3D: chrome elements never overlap and stay inside the viewport', async ({ 
 
 test('3D floor view: explorer, crumbs and map controls do not overlap', async ({ page }) => {
   await open3d(page, 'view=floor&tower=III&floor=20');
-  const list = await boxes(page, ['.header-right', '#block-btn', '#places-btn', '#crumbs', '#explorer', '.layers', '.tools', 'footer', '#hint']);
+  const list = await boxes(page, ['.header-right', '#block-btn', '#crumbs', '#explorer', '.layers', '.tools', 'footer', '#hint']);
   expect(overlapPairs(list)).toEqual([]);
 });
 
@@ -29,13 +29,14 @@ test('no horizontal scrolling', async ({ page }) => {
   expect(sw).toBeLessThanOrEqual(iw);
 });
 
-test('blocks and places live in the app bar row on wide screens', async ({ page }, info) => {
-  test.skip(['mobile'].includes(info.project.name), 'phones use a second header row');
+test('blocks stay in the header and infrastructure sits in the bottom bar', async ({ page }, info) => {
+  test.skip(['mobile'].includes(info.project.name), 'phones use a stacked header');
   await open3d(page);
-  const tops = await page.evaluate(() => Object.fromEntries(['#filter-open', '#block-btn', '#places-btn']
+  const tops = await page.evaluate(() => Object.fromEntries(['#filter-open', '#block-btn', '#places-btn', '#layers-toggle']
     .map((s) => [s, Math.round(document.querySelector(s).getBoundingClientRect().top)])));
   expect(Math.abs(tops['#block-btn'] - tops['#filter-open'])).toBeLessThanOrEqual(2);
-  expect(Math.abs(tops['#places-btn'] - tops['#filter-open'])).toBeLessThanOrEqual(2);
+  expect(Math.abs(tops['#places-btn'] - tops['#layers-toggle'])).toBeLessThanOrEqual(8);
+  expect(tops['#places-btn']).toBeGreaterThan(tops['#block-btn'] + 40);
 });
 
 test('phones: the places name is fully visible', async ({ page }, info) => {

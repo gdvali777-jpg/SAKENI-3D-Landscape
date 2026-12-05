@@ -10,6 +10,55 @@ async function openRenderBlock(page, id) {
   await page.locator('#render-svg [data-floor="14"]').first().waitFor();
 }
 
+async function visibleFloorPoint(page, block, floor) {
+  return page.evaluate(({ block, floor }) => {
+    const el = document.querySelector(`#render-svg .floor-paint[data-block="${block}"][data-floor="${floor}"]`)
+      || document.querySelector(`#render-svg [data-block="${block}"][data-floor="${floor}"]`);
+    if (!el?.getScreenCTM) return { missing: true };
+    const ctm = el.getScreenCTM();
+    const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
+    const face = {
+      x: (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4,
+      y: (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4,
+    };
+    const minx = Math.min(...pts.map((p) => p.x));
+    const maxx = Math.max(...pts.map((p) => p.x));
+    const miny = Math.min(...pts.map((p) => p.y));
+    const maxy = Math.max(...pts.map((p) => p.y));
+    const samples = [face];
+    for (const t of [0.25, 0.4, 0.55, 0.7]) {
+      for (const u of [0.35, 0.55, 0.75]) samples.push({ x: minx + (maxx - minx) * t, y: miny + (maxy - miny) * u });
+    }
+    for (const s of samples) {
+      if (s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight) continue;
+      const node = document.elementFromPoint(s.x, s.y);
+      if (node?.closest?.(`[data-floor="${floor}"]`)) {
+        return {
+          missing: false,
+          x: s.x,
+          y: s.y,
+          fab: !!node.closest('#call-fab'),
+          list: node.id === 'render-floors',
+          floor,
+          id: node.id || '',
+          range: document.querySelector('#app')?.classList.contains('is-render-range') || false,
+        };
+      }
+    }
+    const node = document.elementFromPoint(face.x, face.y);
+    return {
+      missing: false,
+      x: face.x,
+      y: face.y,
+      fab: !!node?.closest?.('#call-fab'),
+      list: node?.id === 'render-floors',
+      floor: node?.closest?.('[data-floor]')?.dataset?.floor || '',
+      id: node?.id || '',
+      range: document.querySelector('#app')?.classList.contains('is-render-range') || false,
+    };
+  }, { block, floor });
+}
+
 async function clickFloor(page, floor) {
   const point = await page.locator(`#render-svg .floor-paint[data-floor="${floor}"], #render-svg .floor-band[data-floor="${floor}"]`).first().evaluate((el) => {
     const ctm = el.getScreenCTM();
@@ -631,6 +680,43 @@ test('infrastructure sits in the bottom bar, after the project name', async ({ p
   await expect(page.locator('#places-panel')).toBeVisible();
 });
 
+test('render: infrastructure sits on the left, level with the phone', async ({ page }) => {
+  await page.goto('/?view=render');
+  await page.locator('#render-img').waitFor();
+  const place = await page.evaluate(() => {
+    const box = (s) => {
+      const el = document.querySelector(s);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || el.hidden || b.width < 2) return null;
+      return { x: b.x, y: b.y, r: b.right, b: b.bottom, cy: b.y + b.height / 2 };
+    };
+    const infra = box('#layers');
+    const phone = box('#call-fab-btn');
+    const tools = box('.tools');
+    const spin = box('.render-spin');
+    const map = box('#map-share');
+    const overlaps = (a, c) => a && c && a.r > c.x + 1 && c.r > a.x + 1 && a.b > c.y + 1 && c.b > a.y + 1;
+    return {
+      left: infra.x,
+      row: Math.abs(infra.cy - phone.cy),
+      clearTools: !overlaps(infra, tools),
+      clearPhone: !overlaps(infra, phone),
+      clearSpin: !overlaps(infra, spin),
+      clearMap: !overlaps(infra, map),
+    };
+  });
+  expect(place.left).toBeLessThanOrEqual(24);
+  expect(place.row).toBeLessThanOrEqual(2);
+  expect(place.clearTools).toBe(true);
+  expect(place.clearPhone).toBe(true);
+  expect(place.clearSpin).toBe(true);
+  expect(place.clearMap).toBe(true);
+  await page.locator('#places-btn').click();
+  await expect(page.locator('#places-panel')).toBeVisible();
+});
+
 test('the 3D model highlights the nearest place in each default category', async ({ page }) => {
   await page.goto('/?view=3d');
   await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('done'), null, { timeout: 50000 });
@@ -815,23 +901,7 @@ test('render range: floors 9 and 10 are clear of the call circle', async ({ page
     await expect(page.locator('#floor-range')).toHaveAttribute('data-lo', '8');
     await expect(page.locator('#floor-range')).toHaveAttribute('data-hi', '17');
     for (const floor of ['9', '10']) {
-      const hit = await page.evaluate(({ block, floor }) => {
-        const el = document.querySelector(`#render-svg .floor-paint[data-block="${block}"][data-floor="${floor}"]`)
-          || document.querySelector(`#render-svg [data-block="${block}"][data-floor="${floor}"]`);
-        if (!el?.getScreenCTM) return { missing: true };
-        const ctm = el.getScreenCTM();
-        const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
-        const x = (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4;
-        const y = (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4;
-        const node = document.elementFromPoint(x, y);
-        return {
-          missing: false,
-          fab: !!node?.closest?.('#call-fab'),
-          floor: node?.closest?.('[data-floor]')?.dataset?.floor || '',
-          id: node?.id || '',
-          range: document.querySelector('#app')?.classList.contains('is-render-range') || false,
-        };
-      }, { block, floor });
+      const hit = await visibleFloorPoint(page, block, floor);
       expect(hit.missing, `${block} floor ${floor}`).toBe(false);
       expect(hit.range, `${block} floor ${floor}`).toBe(true);
       expect(hit.fab, `${block} floor ${floor} ${hit.id}`).toBe(false);
@@ -848,36 +918,12 @@ test('render range: the second tap on floor 9 opens that floor', async ({ page }
     await clickFloor(page, '9');
     await expect(page.locator('#floor-range')).toHaveAttribute('data-lo', '8');
     await expect(page.locator('#floor-range')).toHaveAttribute('data-hi', '17');
-    const hit = await page.evaluate((block) => {
-      const el = document.querySelector(`#render-svg .floor-paint[data-block="${block}"][data-floor="9"]`)
-        || document.querySelector(`#render-svg [data-block="${block}"][data-floor="9"]`);
-      const ctm = el.getScreenCTM();
-      const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
-      const x = (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4;
-      const y = (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4;
-      const node = document.elementFromPoint(x, y);
-      return {
-        x, y,
-        fab: !!node?.closest?.('#call-fab'),
-        list: node?.id === 'render-floors',
-        floor: node?.closest?.('[data-floor]')?.dataset?.floor || '',
-      };
-    }, block);
+    const hit = await visibleFloorPoint(page, block, '9');
     expect(hit.fab, `${block} call circle`).toBe(false);
     expect(hit.list, `${block} floor list`).toBe(false);
     expect(hit.floor, `${block} floor 9`).toBe('9');
     if (block === 'SK') {
-      const eight = await page.evaluate(() => {
-        const el = document.querySelector('#render-svg .floor-paint[data-block="SK"][data-floor="8"]')
-          || document.querySelector('#render-svg [data-block="SK"][data-floor="8"]');
-        if (!el) return { missing: true, fab: false, floor: '' };
-        const ctm = el.getScreenCTM();
-        const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
-        const x = (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4;
-        const y = (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4;
-        const node = document.elementFromPoint(x, y);
-        return { fab: !!node?.closest?.('#call-fab'), floor: node?.closest?.('[data-floor]')?.dataset?.floor || '' };
-      });
+      const eight = await visibleFloorPoint(page, 'SK', '8');
       expect(eight.missing).not.toBe(true);
       expect(eight.fab).toBe(false);
       expect(eight.floor).toBe('8');

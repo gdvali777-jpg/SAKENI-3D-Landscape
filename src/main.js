@@ -1939,6 +1939,7 @@ document.addEventListener('pointerdown', (e) => {
   closePoiPop();
 });
 window.addEventListener('resize', () => {
+  placeRenderInfra();
   if (!poiPop) return;
   const btn = document.querySelector(`#iso-pois [data-poi="${poiPop.dataset.id}"]`);
   if (btn) placePoiPop(btn);
@@ -1962,7 +1963,52 @@ function setCallFab(open) {
   root.classList.toggle('is-open', open);
   links.hidden = !open;
   btn.setAttribute('aria-expanded', String(open));
+  placeRenderInfra();
 }
+// Render view only: the infrastructure pill sits in the bottom-left corner,
+// on the same row as the phone button (same vertical center). The 3D bar is untouched.
+function placeRenderInfra() {
+  const bar = $('#layers');
+  const phone = $('#call-fab-btn');
+  const fab = $('#call-fab');
+  if (!bar) return;
+  const clear = () => {
+    bar.style.left = ''; bar.style.right = ''; bar.style.bottom = ''; bar.style.top = ''; bar.style.transform = '';
+    if (fab) { fab.style.left = ''; fab.style.right = ''; }
+    const spin = document.querySelector('.render-spin');
+    if (spin) spin.style.marginLeft = '';
+  };
+  if (!app.classList.contains('is-render') || !phone || !fab || getComputedStyle(fab).display === 'none' || phone.getBoundingClientRect().width < 8) {
+    clear();
+    return;
+  }
+  const edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--edge')) || 8;
+  fab.style.left = '';
+  fab.style.right = '';
+  const phoneBox = phone.getBoundingClientRect();
+  const height = bar.offsetHeight;
+  const centerY = phoneBox.top + phoneBox.height / 2;
+  bar.style.right = 'auto';
+  bar.style.transform = 'none';
+  bar.style.left = `${Math.round(edge)}px`;
+  bar.style.top = `${Math.round(centerY - height / 2)}px`;
+  bar.style.bottom = 'auto';
+  const placed = bar.getBoundingClientRect();
+  const phoneNow = phone.getBoundingClientRect();
+  const overlapsPhone = placed.right > phoneNow.left + 1 && phoneNow.right > placed.left + 1 && placed.bottom > phoneNow.top + 1 && phoneNow.bottom > placed.top + 1;
+  if (overlapsPhone) {
+    fab.style.left = `${Math.round(placed.right + 8)}px`;
+    fab.style.right = 'auto';
+  }
+  const spin = document.querySelector('.render-spin');
+  if (spin) {
+    const again = bar.getBoundingClientRect();
+    const spinBox = spin.getBoundingClientRect();
+    const overlaps = again.right > spinBox.left + 1 && spinBox.right > again.left + 1 && again.bottom > spinBox.top + 1 && spinBox.bottom > again.top + 1;
+    spin.style.marginLeft = overlaps ? `${Math.round(again.right - spinBox.left + 8)}px` : '';
+  }
+}
+document.fonts?.ready?.then(() => placeRenderInfra());
 $('#call-fab-btn')?.addEventListener('click', () => setCallFab(!$('#call-fab')?.classList.contains('is-open')));
 document.addEventListener('click', (e) => { if (!e.target.closest('#call-fab')) setCallFab(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setCallFab(false); });
@@ -2123,6 +2169,7 @@ function paintPlaces() {
   const rows = POIS.filter((p) => enabledCats.has(p.cat));
   list.innerHTML = rows.map((p) => `<li><button type="button" data-poi="${p.id}"><i class="poi-ico">${POI_ICON[p.cat] || ''}</i><span>${esc(p[L])}</span><small>${p.min} ${esc(t('walk'))}</small></button></li>`).join('');
   paintPlaceCards();
+  placeRenderInfra();
 }
 function paintPlaceCards() {
   const box = $('#render-places');
@@ -2329,6 +2376,7 @@ async function openRender() {
   blockMenu?.refresh();
   paintPlaceCards();
   $('#loading').classList.add('done');
+  placeRenderInfra();
 }
 async function leaveRender() {
   returnHomeToRender = true;
@@ -2381,6 +2429,7 @@ async function leaveRender() {
   blockMenu?.refresh();
   syncHistory();
   paintIsoPois();
+  placeRenderInfra();
 }
 $('#view-toggle')?.addEventListener('click', () => { if (renderMode) leaveRender(); else openRender().then(() => syncHistory()); });
 

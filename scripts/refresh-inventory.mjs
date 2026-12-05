@@ -114,8 +114,16 @@ export function applyInventory(input, rows, { date, maxChange = 0.25 } = {}) {
     a.status = u.status;
     if (price == null) { delete a.price_usd; delete a.price_per_m2_usd; }
     else {
+      const previousRate = a.price_per_m2_usd;
       a.price_usd = price;
-      a.price_per_m2_usd = Math.round((price / a.area_m2) * 100) / 100;
+      // The stored rate is the catalog figure. It is not always price divided by area,
+      // so a cent on the total must not replace it with a recalculated rate.
+      if (before.price > 0 && previousRate > 0) {
+        const scaled = Math.round((previousRate * (price / before.price)) * 100) / 100;
+        a.price_per_m2_usd = Math.abs(scaled - previousRate) < 0.01 ? previousRate : scaled;
+      } else {
+        a.price_per_m2_usd = Math.round((price / a.area_m2) * 100) / 100;
+      }
     }
     if (a.area_m2 !== previousArea) {
       return { doc: input, changes: [], errors: [`area changed for ${a.id}`], ignored };

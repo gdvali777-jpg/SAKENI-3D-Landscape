@@ -110,12 +110,14 @@ if (!products.length) throw new Error(`no products with ${P.type?.NAME} = "${cfg
 const site = JSON.parse(fs.readFileSync('public/data/apartments.json', 'utf8')).apartments;
 const blocks = new Set(site.map((a) => a.block));
 const key = (block, floor, number) => `${block}|${parseInt(floor, 10)}|${String(number).trim().replace(/^0+(?=\d)/, '')}`;
-const siteBy = new Map(site.map((a) => [key(blocks.size > 1 ? a.block : [...blocks][0], a.floor, a.number), a]));
+// matchBlock: false when floor + number is unique across the site's blocks (Chantan: one Bitrix block, two site blocks).
+const byBlock = blocks.size > 1 && cfg.matchBlock !== false;
+const siteBy = new Map(site.map((a) => [key(byBlock ? a.block : '-', a.floor, a.number), a]));
 const blockMap = Object.fromEntries(Object.entries(cfg.blockMap || {}).map(([k, v]) => [norm(k), v]));
 const out = []; const unmatched = []; const duplicates = []; const seen = new Set(); let nonUsd = 0, unknownStatus = 0;
 for (const p of products) {
-  let block = [...blocks][0];
-  if (blocks.size > 1) {
+  let block = '-';
+  if (byBlock) {
     const raw = P.block ? read(p, 'block') : null;
     block = blockMap[norm(raw)] ?? (blocks.has(String(raw).trim()) ? String(raw).trim() : null);
     if (!block) { unmatched.push(`block "${raw}"`); continue; }
@@ -126,7 +128,7 @@ for (const p of products) {
   const status = STATUS.get(norm(read(p, 'status')));
   if (!status) { unknownStatus++; continue; }
   const row = { id: a.id, status };
-  if (status === 'available' || status === 'queue') {
+  if (status === 'available') { // prices only for available apartments, as in apartments.json
     if (p.CURRENCY_ID && p.CURRENCY_ID !== 'USD') nonUsd++;
     else if (num(p.PRICE) > 0) row.price_usd = Math.round(num(p.PRICE));
   }

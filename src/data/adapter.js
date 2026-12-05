@@ -104,7 +104,7 @@ export async function applyLive(doc, url) {
   for (const r of rows) {
     const a = byId.get(r.id); if (!a) continue;
     a.status = r.status; a.sample = false; a.source = 'live';
-    if (r.status === 'available' || r.status === 'queue') a.price_usd = r.price_usd;
+    if (r.status === 'available') a.price_usd = r.price_usd;   // prices only for available apartments
     else { delete a.price_usd; delete a.price_per_m2_usd; }
   }
   doc.meta.live = true;

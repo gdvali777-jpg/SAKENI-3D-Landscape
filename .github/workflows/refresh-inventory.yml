@@ -1,18 +1,113 @@
-name: Refresh inventory
+name: Refresh inventory from Bitrix
 
-# Manual only. The schedule stays off.
-# This job does not call a catalog and does not read a webhook.
-# Apartment data updates arrive later as [DATA] pull requests.
+# Reads apartment status and price from the Bitrix24 catalog (SAKENI section).
+# When the catalog changed, opens a pull request that contains only
+# public/data/apartments.json and squash-merges it after the UI smoke check passes.
+# A direct push to main is not used: the branch ruleset requires a pull request
+# and that check. The workflow token cannot start pull_request workflows, so this
+# job starts UI smoke itself with workflow_dispatch (that event is allowed).
+# Needs the repository secret BITRIX_WEBHOOK_URL. Without it the job does nothing.
+# The script only calls Bitrix list/get methods.
 
 on:
+  schedule:
+    - cron: '0 6,18 * * 1-6'   # 10:00 and 22:00 Asia/Tbilisi, Monday–Saturday (06:00 and 18:00 UTC). No Sunday.
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only show the changes, do not open a pull request'
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: refresh-inventory
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - name: Refresh stays off
-        run: echo "Sakeni inventory refresh is not enabled. No catalog connection until GD approves it."
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check data tests
+        run: node --test tests/data/*.test.mjs
+
+      - name: Read Bitrix and update the data file
+        env:
+          BITRIX_WEBHOOK_URL: ${{ secrets.BITRIX_WEBHOOK_URL }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/refresh-inventory.mjs --from-bitrix --dry-run
+          else
+            node scripts/refresh-inventory.mjs --from-bitrix
+          fi
+
+      - name: Open a pull request and merge it after UI smoke
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- public/data/apartments.json; then
+            echo "No changes in Bitrix."
+            exit 0
+          fi
+          extra=$(git status --porcelain | grep -v 'public/data/apartments.json$' || true)
+          if [ -n "$extra" ]; then
+            echo "Refusing to publish because files other than public/data/apartments.json changed:"
+            echo "$extra"
+            exit 1
+          fi
+          stamp=$(TZ=Asia/Tbilisi date +%Y-%m-%d-%H%M%S)
+          branch="inventory/${stamp}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add public/data/apartments.json
+          git commit -m "Refresh Sakeni inventory from Bitrix (${stamp:0:10})"
+          git push -u origin "$branch"
+          url=$(gh pr create --base main --head "$branch" \
+            --title "Refresh Sakeni inventory from Bitrix" \
+            --body "Automated inventory refresh. The only file in this pull request is \`public/data/apartments.json\`. UI smoke must pass before merge.")
+          echo "Opened $url"
+          gh workflow run pr-smoke.yml --ref "$branch"
+          run_id=""
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            run_id=$(gh run list --workflow=pr-smoke.yml --branch "$branch" --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+              break
+            fi
+            sleep 3
+          done
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "UI smoke did not start for $branch"
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status
+          conclusion=""
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+            conclusion=$(gh pr view "$url" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select(.name == "UI smoke") | .conclusion] | first // empty')
+            if [ "$conclusion" = "SUCCESS" ]; then
+              break
+            fi
+            sleep 3
+          done
+          if [ "$conclusion" != "SUCCESS" ]; then
+            echo "UI smoke did not pass on $url (conclusion: ${conclusion:-missing}). Leaving the pull request open."
+            gh pr checks "$url" || true
+            exit 1
+          fi
+          gh pr merge "$url" --squash --delete-branch
+          # A merge made with the workflow token does not start other workflows, so start the deploy here.
+          gh workflow run pages.yml --ref main

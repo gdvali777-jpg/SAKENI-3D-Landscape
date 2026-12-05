@@ -32,7 +32,8 @@ const snapDate = () => {
   return day ? (time ? `${day} ${time}` : day) : '';
 };
 const orientLabel = (o) => (STRINGS[getLang()].dirs || {})[o] || o;
-const fmtUsd = (n) => (n == null ? '—' : '$' + fmtNum(n));
+// Whole dollars as before; a price with cents always shows two decimals ($138,720.50, not $138,720.5).
+const fmtUsd = (n) => (n == null ? '—' : '$' + (Number.isInteger(+n) ? fmtNum(+n) : (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CHUNK_KEY = PROJECT.storage.chunk;
 let chunkReloading = false;

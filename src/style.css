@@ -208,6 +208,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--navy); outline-
 
 /* 5.3 Bottom bar: map controls (left), attribution + hint (right of centre), tool rail (right). */
 .layers { position: absolute; z-index: var(--z-chrome); left: var(--edge); bottom: var(--bottom-safe); padding: var(--space-1); display: flex; flex-direction: row; align-items: center; gap: var(--space-1); }
+.layers #places-btn {
+  height: var(--control-h); min-height: var(--control-h); padding: 0 14px;
+  border: 0; background: transparent; box-shadow: none; border-radius: var(--radius-md); font-weight: 700;
+}
+.layers #places-btn:hover { background: rgba(26, 17, 32, .07); border-color: transparent; }
+.layers .places-panel { top: auto; bottom: calc(100% + var(--space-2)); left: 0; }
 .panel-heading { min-height: var(--control-h); border: 0; border-radius: var(--radius-md); background: transparent; display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); font-size: var(--font-sm); font-weight: 600; flex: none; }
 .panel-heading:hover, .panel-heading[aria-expanded="true"] { background: rgba(26, 17, 32, .07); }
 .layers-ico { width: 18px; height: 14px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; position: relative; display: inline-block; flex: none; }
@@ -600,10 +606,11 @@ dialog::backdrop { background: rgba(26, 17, 32, .5); }
 .place-chip-x { width: var(--control-h); height: var(--control-h); border: 0; border-radius: 50%; background: var(--surface-inverse); color: var(--cream); font-size: 22px; line-height: 1; }
 
 /* What each mode hides */
-html.boot-render #intro, html.boot-render #labels, html.boot-render .layers, html.boot-render .map-meta,
+html.boot-render #intro, html.boot-render #labels, html.boot-render #layers-toggle, html.boot-render #project-panel,
+html.boot-render #layer-options, html.boot-render .map-meta,
 html.boot-render footer, html.boot-render #hint { display: none !important; }
 #app.is-render #loading:not(.done) { z-index: 25; }
-#app.is-render #intro, #app.is-render .layers, #app.is-render .map-meta, #app.is-render footer, #app.is-render #labels,
+#app.is-render #intro, #app.is-render #layers-toggle, #app.is-render #project-panel, #app.is-render #layer-options, #app.is-render .map-meta, #app.is-render footer, #app.is-render #labels,
 #app.is-render #hint, #app.is-render #bg-switch, #app.is-render #rotate { display: none !important; }
 
 /* ---------- 8. Responsive ---------- */
@@ -629,7 +636,7 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
   :root {
     --edge: 8px;
     --top-safe: max(10px, env(safe-area-inset-top));
-    --top-stage: calc(var(--top-safe) + 3 * var(--control-h) + 12px);
+    --top-stage: calc(var(--top-safe) + 2 * var(--control-h) + 12px);
     --bottom-safe: max(8px, env(safe-area-inset-bottom));
     --bar-h: 52px;                                                   /* layers bar */
     --foot-h: 24px;
@@ -642,8 +649,7 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas:
       "logo building actions"
-      "back back back"
-      "places places places";
+      "back back back";
     align-items: center;
     justify-items: start;
     column-gap: 6px;
@@ -657,14 +663,13 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
   #block-menu-root { grid-area: building; }
   .header-right { grid-area: actions; justify-self: end; gap: 4px; flex-wrap: nowrap; align-items: center; min-width: 0; }
   #back-list { grid-area: back; }
-  .places-wrap { grid-area: places; }
   #map-share { position: absolute; top: calc(100% + 8px); right: 0; }
   .header-right .chip:not(.lang):not(.icon-i) { padding: 0 var(--space-3); }
   .header-right #view-toggle { width: var(--control-h); padding: 0; }
   .view-switch .view-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .back-list, #block-btn, #places-btn { padding: 0 10px; font-size: var(--font-sm); }
   .render-block-menu { max-height: min(320px, calc(100dvh - var(--top-stage) - 16px)); }
-  .places-panel { position: fixed; top: var(--top-stage); left: var(--edge); right: var(--edge); width: auto; padding: 6px; }
+  .places-panel { position: fixed; top: var(--top-stage); bottom: auto; left: var(--edge); right: var(--edge); width: auto; padding: 6px; }
   .places-list-toggle { order: -1; border-radius: var(--radius-pill); background: #fff; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--primary); padding: 0 var(--space-3); }
   .places-cats { flex: 1 1 120px; }
   .places-list { max-height: 32dvh; }
@@ -678,7 +683,8 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
   .intro.is-collapsed { padding-bottom: var(--space-3); }
 
   .crumbs { top: var(--top-stage); left: var(--edge); right: auto; width: auto; max-width: calc(100vw - var(--edge) - 108px); }
-  #scene-legend { left: var(--edge); right: auto; top: calc(var(--top-stage) + var(--control-h) + 14px); }
+  #scene-legend { left: var(--edge); right: auto; top: calc(var(--top-safe) + var(--control-h) + 12px); }
+  #iso-pois { top: calc(var(--top-safe) + var(--control-h) + 60px); }
   /* The crumb row and the map buttons share the band under the header.
      The status key sits at the lower left, above the caption, so it stays
      readable and off the tower and the right-hand buttons. */
@@ -885,6 +891,13 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
 
 /* 8.4 Night lighting: chrome keeps its light surfaces; tower chips gain a halo. */
 .night .header-right .chip, .night .back-list, .night #block-btn, .night #places-btn { box-shadow: 0 0 0 1px rgba(239, 235, 212, .4), 0 4px 14px rgba(0, 0, 0, .4); }
+.night .layers #places-btn { box-shadow: none; }
+#app.is-render .layers {
+  width: max-content;
+  left: auto;
+  right: calc(var(--rail-right) + var(--rail-w) + 8px);
+  bottom: var(--bottom-safe);
+}
 
 /* Phone and tablet: the apartment card sits under the header chips, with its own scroll.
    The close control stays above those chips. */

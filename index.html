@@ -137,15 +137,6 @@
           <button type="button" id="block-btn" class="render-block-btn" aria-haspopup="true" aria-expanded="false" aria-controls="block-menu" aria-label="ბლოკები">ბლოკები ▾</button>
           <div id="block-menu" class="render-block-menu" role="radiogroup" hidden></div>
         </div>
-        <div class="places-wrap">
-          <button type="button" id="places-btn" class="places-btn" aria-expanded="false" aria-controls="places-panel">ინფრასტრუქტურა</button>
-          <div id="places-panel" class="places-panel" hidden>
-            <p id="places-title" class="places-title">ინფრასტრუქტურა</p>
-            <div id="places-cats" class="places-cats" role="group"></div>
-            <button type="button" id="places-list-toggle" class="places-list-toggle" aria-expanded="false"></button>
-            <ul id="places-list" class="places-list" hidden></ul>
-          </div>
-        </div>
       </div>
     </nav>
     <div class="header-right">
@@ -248,6 +239,15 @@
   <aside class="layers panel" id="layers">
     <button id="layers-toggle" class="panel-heading" aria-expanded="false" aria-controls="layer-options" aria-label="რუკის ფენები"><span class="layers-ico" aria-hidden="true"></span><span data-i18n="layers"></span></button>
     <button type="button" id="project-panel" class="panel-heading" aria-expanded="false" aria-controls="intro"><span data-i18n="title">საკენი</span></button>
+    <div class="places-wrap">
+      <button type="button" id="places-btn" class="places-btn" aria-expanded="false" aria-controls="places-panel">ინფრასტრუქტურა</button>
+      <div id="places-panel" class="places-panel" hidden>
+        <p id="places-title" class="places-title">ინფრასტრუქტურა</p>
+        <div id="places-cats" class="places-cats" role="group"></div>
+        <button type="button" id="places-list-toggle" class="places-list-toggle" aria-expanded="false"></button>
+        <ul id="places-list" class="places-list" hidden></ul>
+      </div>
+    </div>
     <div id="layer-options" hidden>
       <label><input type="checkbox" data-layer="buildings" checked /> <span data-i18n="lBuildings"></span></label>
       <label><input type="checkbox" data-layer="vegetation" checked /> <span data-i18n="lTrees"></span></label>

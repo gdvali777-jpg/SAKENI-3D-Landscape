@@ -939,3 +939,14 @@ html.overview-shut #project-panel { display: inline-flex; padding: 0 14px; font-
   #project-panel { display: inline-flex; padding: 0 14px; font-weight: 700; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Consistency fixes 2026-12-05 */
+/* The gesture hint stays off while an apartment card is open, so it never covers the lead button. */
+#app:has(#apt-card:not([hidden])) #hint { display: none !important; }
+@media (max-width: 819px) and (min-height: 521px) {
+  /* With the apartment card open the map buttons are hidden, so the crumbs may use the full width. */
+  #app:has(#apt-card:not([hidden])) .crumbs { max-width: calc(100vw - 2 * var(--edge)); }
+}
+@media (max-width: 400px) and (min-height: 521px) {
+  .crumbs button:not(.crumb-x) { padding: 0 11px; }
+}

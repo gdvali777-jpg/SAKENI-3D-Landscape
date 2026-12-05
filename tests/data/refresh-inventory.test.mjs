@@ -97,6 +97,22 @@ test('a one-cent price change is kept and a sub-cent difference is not', () => {
   assert.equal(changed.changes[0].id, target.id);
   assert.equal(changed.changes[0].to.price, Math.round((target.price_usd + 0.01) * 100) / 100);
   assert.equal(changed.changes[0].from.area, changed.changes[0].to.area);
+  assert.equal(changed.doc.apartments.find((a) => a.id === target.id).price_per_m2_usd, target.price_per_m2_usd);
+});
+
+test('a few cents on the total keeps the stored per-m2 rate', () => {
+  const target = doc.apartments.find((a) => a.id === 'SK-21-187');
+  const rows = asIs();
+  const row = rows.find((r) => r.floor === target.floor && String(r.number) === String(target.number));
+  row.price = 293470.8;
+  const { doc: next, changes, errors, stamp } = applyInventory(doc, rows);
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  const a = next.apartments.find((x) => x.id === target.id);
+  assert.equal(a.price_usd, 293470.8);
+  assert.equal(a.price_per_m2_usd, target.price_per_m2_usd);
+  const text = applyChangesToText(raw, next, changes, stamp);
+  assert.equal(JSON.parse(text).apartments.find((x) => x.id === target.id).price_per_m2_usd, 3015);
 });
 
 test('refuses a missing apartment, and ignores a catalog apartment that is not on the site', () => {

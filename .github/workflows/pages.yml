@@ -30,6 +30,12 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Without the secret the sync is skipped. With it, a failed sync stops the build, so nothing is deployed.
+      - name: Sync apartments from Bitrix24 (read-only)
+        env:
+          BITRIX_WEBHOOK_URL: ${{ secrets.BITRIX_WEBHOOK_URL }}
+        run: node scripts/refresh-inventory.mjs
+
       - name: Build
         run: npm run build
         env:

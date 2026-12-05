@@ -1,8 +1,7 @@
-name: Refresh inventory
+name: Bitrix24 sync check (dry run)
 
-# Manual only. The schedule stays off.
-# This job does not call a catalog and does not read a webhook.
-# Apartment data updates arrive later as [DATA] pull requests.
+# Manual only. Reads the Bitrix24 catalog (read-only) and prints the match result.
+# Writes nothing, commits nothing and does not deploy.
 
 on:
   workflow_dispatch:
@@ -11,8 +10,20 @@ permissions:
   contents: read
 
 jobs:
-  refresh:
+  dry-run:
     runs-on: ubuntu-latest
     steps:
-      - name: Refresh stays off
-        run: echo "Sakeni inventory refresh is not enabled. No catalog connection until GD approves it."
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dry run against Bitrix24
+        env:
+          BITRIX_WEBHOOK_URL: ${{ secrets.BITRIX_WEBHOOK_URL }}
+        run: |
+          if [ -z "$BITRIX_WEBHOOK_URL" ]; then echo "::error::Secret BITRIX_WEBHOOK_URL is not set"; exit 1; fi
+          node scripts/refresh-inventory.mjs --dry

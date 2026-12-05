@@ -1,0 +1,20 @@
+{
+  "section": "SAKENI",
+  "props": {
+    "status": "სტატუს",
+    "floor": "სართულ",
+    "number": "ბინის\\s*ნომერ",
+    "block": null,
+    "type": "ფართის\\s*ტიპ"
+  },
+  "statusMap": {
+    "თავისუფალი": "available",
+    "დაჯავშნილი": "reserved",
+    "გაყიდული": "sold",
+    "ჯავშნის რიგი": "queue",
+    "NFS": "nfs"
+  },
+  "blockMap": {},
+  "minMatch": 0.9,
+  "apartmentType": "ბინა"
+}

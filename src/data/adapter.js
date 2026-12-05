@@ -1,20 +1,18 @@
 /*
  * Inventory data layer.
  *
- * Static apartment geometry, status, and price live in /data/apartments.json.
- * There is no live catalog connection. Data updates arrive later as [DATA] pull requests.
- * scripts/refresh-inventory.mjs is a no-op.
- *
- * Later, live status/price will come READ-ONLY from Bitrix24 CRM (crm.biograpi.ge).
+ * Static apartment geometry and the snapshot status/price live in /data/apartments.json.
+ * Live status/price come READ-ONLY from the Bitrix24 product catalog (crm.biograpi.ge):
+ * scripts/refresh-inventory.mjs runs in GitHub Actions (on a manual workflow run or a push to main,
+ * no schedule) with the repository secret BITRIX_WEBHOOK_URL and writes /data/inventory.json:
+ *   [{ "id": "<site apartment id>", "status": "available" | "reserved" | "queue" | "sold" | "nfs", "price_usd": 123000 }]
+ * Prices only for available/queue units; no contact, deal or client data.
+ * If that file is missing (secret not set), the site keeps the snapshot.
  * Do NOT call Bitrix from the browser and never ship a webhook/token to the client.
- * Recommended: a small server route on biograpi.ge (e.g. Nuxt server/api/sakeni/inventory.get.ts)
- * that reads Bitrix with a server-side secret, caches 30–60 s and returns:
- *   [{ "id": "B3-12-05", "status": "available" | "reserved" | "queue" | "sold" | "nfs", "price_usd": 123000 }]
- * Then set INVENTORY.mode = 'api' and INVENTORY.url to that route (or pass ?inventory=<url>).
  */
 export const INVENTORY = {
-  mode: 'static',                    // 'static' (sample data) | 'api' (live, read-only)
-  url: '/api/sakeni/inventory',       // placeholder — nothing is deployed here yet
+  mode: 'api',                       // live status/price from data/inventory.json (Bitrix24 sync on manual run / push to main)
+  url: `${import.meta.env?.BASE_URL ?? "/"}data/inventory.json`,
   refreshMs: 60000,
 };
 
@@ -99,14 +97,14 @@ export async function loadApartments(base = import.meta.env.BASE_URL) {
 }
 
 export async function applyLive(doc, url) {
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-cache' });
   if (!res.ok) throw new Error(`inventory ${res.status}`);
   const rows = (await res.json()).map(mapBitrixItem);
   const byId = new Map(doc.apartments.map((a) => [a.id, a]));
   for (const r of rows) {
     const a = byId.get(r.id); if (!a) continue;
     a.status = r.status; a.sample = false; a.source = 'live';
-    if (r.status === 'available' || r.status === 'queue') a.price_usd = r.price_usd;
+    if (r.status === 'available') a.price_usd = r.price_usd;   // prices only for available apartments
     else { delete a.price_usd; delete a.price_per_m2_usd; }
   }
   doc.meta.live = true;

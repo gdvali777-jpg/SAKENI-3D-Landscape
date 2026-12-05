@@ -45,7 +45,7 @@ test('prices are stored only for available apartments', () => {
   }
   const counts = {};
   for (const a of doc.apartments) counts[a.status] = (counts[a.status] || 0) + 1;
-  assert.deepEqual(counts, { available: 23, reserved: 12, sold: 351 });
+  assert.deepEqual(counts, { available: 14, reserved: 10, sold: 353, queue: 9 });
 });
 
 test('green floors and the free list are the same predicate', () => {
@@ -62,6 +62,6 @@ test('green floors and the free list are the same predicate', () => {
       if (isGreen) { green += 1; freeApts += listed.length; }
     }
   }
-  assert.equal(freeApts, 23);
+  assert.equal(freeApts, 14);
   assert.ok(green > 0);
 });

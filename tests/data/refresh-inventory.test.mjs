@@ -24,18 +24,19 @@ function fixture(section = cfg.section) {
   const products = apts.map((a, i) => ({
     ID: String(i), PRICE: a.status === 'available' ? '100000' : '0', CURRENCY_ID: 'USD', SECTION_ID: '5',
     PROPERTY_1: { value: enumId[a.status] ?? '12' }, PROPERTY_2: { value: String(a.floor) },
-    PROPERTY_3: { value: String(a.number) }, PROPERTY_4: { value: a.block },
+    PROPERTY_3: { value: String(a.number) }, PROPERTY_4: { value: a.block }, PROPERTY_5: { value: '20' },
   }));
+  products.push({ ...products[0], ID: 'P1', PROPERTY_1: { value: '10' }, PROPERTY_5: { value: '21' } }); // parking with the same floor/number
   const dir = mkdtempSync(join(tmpdir(), 'inv-'));
   const file = join(dir, 'fx.json');
   writeFileSync(file, JSON.stringify({
     'crm.productsection.list': { result: [{ ID: '5', CATALOG_ID: '1', SECTION_ID: '0', NAME: section }] },
     'crm.product.property.list': { result: [
       { ID: '1', NAME: 'სტატუსი', PROPERTY_TYPE: 'L' }, { ID: '2', NAME: 'სართული', PROPERTY_TYPE: 'S' },
-      { ID: '3', NAME: 'ბინის ნომერი', PROPERTY_TYPE: 'S' }, { ID: '4', NAME: 'ბლოკი', PROPERTY_TYPE: 'S' }] },
+      { ID: '3', NAME: 'ბინის ნომერი', PROPERTY_TYPE: 'S' }, { ID: '4', NAME: 'ბლოკი', PROPERTY_TYPE: 'S' }, { ID: '5', NAME: 'ფართის ტიპი', PROPERTY_TYPE: 'L' }] },
     'crm.product.property.get': { result: { VALUES: [
       { ID: '10', VALUE: 'თავისუფალი' }, { ID: '11', VALUE: 'დაჯავშნილი' }, { ID: '12', VALUE: 'გაყიდული' },
-      { ID: '13', VALUE: 'ჯავშნის რიგი' }, { ID: '14', VALUE: 'NFS' }] } },
+      { ID: '13', VALUE: 'ჯავშნის რიგი' }, { ID: '14', VALUE: 'NFS' }, { ID: '20', VALUE: 'ბინა' }, { ID: '21', VALUE: 'პარკინგი' }] } },
     'crm.product.list': { result: products },
   }));
   return { file, done: () => rmSync(dir, { recursive: true, force: true }) };

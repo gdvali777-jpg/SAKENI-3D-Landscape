@@ -4,7 +4,8 @@
     "status": "სტატუს",
     "floor": "სართულ",
     "number": "ბინის\\s*ნომერ",
-    "block": null
+    "block": null,
+    "type": "ფართის\\s*ტიპ"
   },
   "statusMap": {
     "თავისუფალი": "available",
@@ -14,5 +15,6 @@
     "NFS": "nfs"
   },
   "blockMap": {},
-  "minMatch": 0.9
+  "minMatch": 0.9,
+  "apartmentType": "ბინა"
 }

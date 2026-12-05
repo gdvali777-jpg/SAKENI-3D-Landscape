@@ -86,8 +86,8 @@ for (let grew = true; grew;) { grew = false; for (const s of sections) if (!ids.
 // 2. properties by name (status / floor / number / block), with enumeration texts
 const props = await all('crm.product.property.list', { filter: { CATALOG_ID: root.CATALOG_ID } });
 const find = (re) => props.find((p) => new RegExp(re, 'i').test(p.NAME || ''));
-const P = { status: find(cfg.props.status), floor: find(cfg.props.floor), number: find(cfg.props.number), block: cfg.props.block ? find(cfg.props.block) : null };
-for (const k of ['status', 'floor', 'number']) if (!P[k]) throw new Error(`Bitrix property for "${k}" not found. Properties: ${props.map((p) => `${p.ID}:${p.NAME}`).join(' | ')}`);
+const P = { status: find(cfg.props.status), floor: find(cfg.props.floor), number: find(cfg.props.number), block: cfg.props.block ? find(cfg.props.block) : null, type: cfg.props.type ? find(cfg.props.type) : null };
+for (const k of ['status', 'floor', 'number', ...(cfg.props.type ? ['type'] : [])]) if (!P[k]) throw new Error(`Bitrix property for "${k}" not found. Properties: ${props.map((p) => `${p.ID}:${p.NAME}`).join(' | ')}`);
 const enums = {};
 for (const [k, p] of Object.entries(P)) {
   if (!p || p.PROPERTY_TYPE !== 'L') continue;
@@ -101,6 +101,10 @@ const read = (prod, k) => { const raw = flat(prod[`PROPERTY_${P[k].ID}`]); retur
 let products = [];
 for (const id of ids) products.push(...await all('crm.product.list', { filter: { SECTION_ID: id }, select: ['ID', 'PRICE', 'CURRENCY_ID', 'SECTION_ID', 'PROPERTY_*'] }));
 if (!products.length) throw new Error(`Bitrix returned no products for ${cfg.section}`);
+// Parking, penthouses and commercial space share the project section: keep apartments only.
+const allProducts = products.length;
+if (P.type) products = products.filter((p) => norm(read(p, 'type')) === norm(cfg.apartmentType));
+if (!products.length) throw new Error(`no products with ${P.type?.NAME} = "${cfg.apartmentType}" in ${cfg.section}`);
 
 // 4. match against the site's apartments
 const site = JSON.parse(fs.readFileSync('public/data/apartments.json', 'utf8')).apartments;
@@ -108,7 +112,7 @@ const blocks = new Set(site.map((a) => a.block));
 const key = (block, floor, number) => `${block}|${parseInt(floor, 10)}|${String(number).trim().replace(/^0+(?=\d)/, '')}`;
 const siteBy = new Map(site.map((a) => [key(blocks.size > 1 ? a.block : [...blocks][0], a.floor, a.number), a]));
 const blockMap = Object.fromEntries(Object.entries(cfg.blockMap || {}).map(([k, v]) => [norm(k), v]));
-const out = []; const unmatched = []; const seen = new Set(); let nonUsd = 0, unknownStatus = 0;
+const out = []; const unmatched = []; const duplicates = []; const seen = new Set(); let nonUsd = 0, unknownStatus = 0;
 for (const p of products) {
   let block = [...blocks][0];
   if (blocks.size > 1) {
@@ -118,6 +122,7 @@ for (const p of products) {
   }
   const a = siteBy.get(key(block, read(p, 'floor'), read(p, 'number')));
   if (!a) { unmatched.push(`${block} fl ${read(p, 'floor')} no ${read(p, 'number')}`); continue; }
+  if (seen.has(a.id)) { duplicates.push(a.id); continue; }
   const status = STATUS.get(norm(read(p, 'status')));
   if (!status) { unknownStatus++; continue; }
   const row = { id: a.id, status };
@@ -129,10 +134,11 @@ for (const p of products) {
 }
 
 const ratio = seen.size / site.length;
-console.log(`${cfg.section}: Bitrix products ${products.length}, matched ${seen.size}/${site.length} site apartments (${(ratio * 100).toFixed(1)}%), unmatched Bitrix ${unmatched.length}, unknown status ${unknownStatus}, non-USD price ${nonUsd}`);
+console.log(`${cfg.section}: Bitrix products ${allProducts} (apartments ${products.length}), matched ${seen.size}/${site.length} site apartments (${(ratio * 100).toFixed(1)}%), unmatched Bitrix ${unmatched.length}, unknown status ${unknownStatus}, non-USD price ${nonUsd}`);
 if (unmatched.length) console.log('unmatched sample:', unmatched.slice(0, 8).join(' ; '));
 const counts = out.reduce((m, r) => (m[r.status] = (m[r.status] || 0) + 1, m), {});
 console.log('statuses:', JSON.stringify(counts));
+if (duplicates.length) throw new Error(`${duplicates.length} site apartments matched more than one Bitrix product (e.g. ${duplicates.slice(0, 5).join(', ')}): not writing inventory.json`);
 if (ratio < (cfg.minMatch ?? 0.9)) throw new Error(`only ${(ratio * 100).toFixed(1)}% of site apartments matched (need ${((cfg.minMatch ?? 0.9) * 100)}%): not writing inventory.json`);
 if (DRY) { console.log('dry run: nothing written'); process.exit(0); }
 fs.writeFileSync(OUT, JSON.stringify(out));

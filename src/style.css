@@ -894,9 +894,17 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
 .night .layers #places-btn { box-shadow: none; }
 #app.is-render .layers {
   width: max-content;
-  left: auto;
-  right: calc(var(--rail-right) + var(--rail-w) + 8px);
-  bottom: var(--bottom-safe);
+  left: var(--edge);
+  right: auto;
+  transform: none;
+  bottom: calc(var(--bottom-safe) + 64px + var(--control-h) + 8px + 8px);
+}
+@media (max-width: 819px) and (min-height: 521px) {
+  #app.is-render .layers {
+    left: var(--edge);
+    right: auto;
+    bottom: calc(var(--bottom-safe) + var(--control-h) + 12px + 8px);
+  }
 }
 
 /* Phone and tablet: the apartment card sits under the header chips, with its own scroll.

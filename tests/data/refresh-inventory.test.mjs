@@ -101,18 +101,25 @@ test('a one-cent price change is kept and a sub-cent difference is not', () => {
 });
 
 test('a few cents on the total keeps the stored per-m2 rate', () => {
-  const target = doc.apartments.find((a) => a.id === 'SK-21-187');
+  // The stored rate is not always price divided by area. Nudge whatever total is
+  // on file now: a hardcoded total becomes a no-op once that total is published.
+  const target = doc.apartments
+    .filter((a) => a.status === 'available' && a.price_usd > 0 && a.price_per_m2_usd > 0)
+    .map((a) => ({ a, gap: Math.abs(Math.round((a.price_usd / a.area_m2) * 100) / 100 - a.price_per_m2_usd) }))
+    .sort((x, y) => y.gap - x.gap)[0]?.a;
+  assert.ok(target, 'need an available apartment with a stored per-m2 rate');
   const rows = asIs();
   const row = rows.find((r) => r.floor === target.floor && String(r.number) === String(target.number));
-  row.price = 293470.8;
+  const nudged = Math.round((target.price_usd + 0.2) * 100) / 100;
+  row.price = nudged.toFixed(2);
   const { doc: next, changes, errors, stamp } = applyInventory(doc, rows);
   assert.deepEqual(errors, []);
   assert.equal(changes.length, 1);
   const a = next.apartments.find((x) => x.id === target.id);
-  assert.equal(a.price_usd, 293470.8);
+  assert.equal(a.price_usd, nudged);
   assert.equal(a.price_per_m2_usd, target.price_per_m2_usd);
   const text = applyChangesToText(raw, next, changes, stamp);
-  assert.equal(JSON.parse(text).apartments.find((x) => x.id === target.id).price_per_m2_usd, 3015);
+  assert.equal(JSON.parse(text).apartments.find((x) => x.id === target.id).price_per_m2_usd, target.price_per_m2_usd);
 });
 
 test('refuses a missing apartment, and ignores a catalog apartment that is not on the site', () => {

@@ -680,7 +680,7 @@ test('infrastructure sits in the bottom bar, after the project name', async ({ p
   await expect(page.locator('#places-panel')).toBeVisible();
 });
 
-test('render: infrastructure sits on the left, level with the phone', async ({ page }) => {
+test('render: infrastructure sits level with the phone (left on phones, in the bottom-right row on desktop)', async ({ page }) => {
   await page.goto('/?view=render');
   await page.locator('#render-img').waitFor();
   const place = await page.evaluate(() => {
@@ -697,9 +697,14 @@ test('render: infrastructure sits on the left, level with the phone', async ({ p
     const tools = box('.tools');
     const spin = box('.render-spin');
     const map = box('#map-share');
+    const floors = box('#render-floors');
+    const panel = box('.render-panel');
     const overlaps = (a, c) => a && c && a.r > c.x + 1 && c.r > a.x + 1 && a.b > c.y + 1 && c.b > a.y + 1;
     return {
+      wide: innerWidth >= 820,
       left: infra.x,
+      dockOrder: (floors ? infra.r <= floors.x && floors.r <= phone.x : infra.r <= phone.x) && phone.r <= tools.x,
+      clearPanel: !overlaps(infra, panel) && !overlaps(floors, panel) && !overlaps(phone, panel),
       row: Math.abs(infra.cy - phone.cy),
       clearTools: !overlaps(infra, tools),
       clearPhone: !overlaps(infra, phone),
@@ -707,7 +712,12 @@ test('render: infrastructure sits on the left, level with the phone', async ({ p
       clearMap: !overlaps(infra, map),
     };
   });
-  expect(place.left).toBeLessThanOrEqual(24);
+  if (place.wide) {
+    expect(place.dockOrder).toBe(true);
+    expect(place.clearPanel).toBe(true);
+  } else {
+    expect(place.left).toBeLessThanOrEqual(24);
+  }
   expect(place.row).toBeLessThanOrEqual(2);
   expect(place.clearTools).toBe(true);
   expect(place.clearPhone).toBe(true);

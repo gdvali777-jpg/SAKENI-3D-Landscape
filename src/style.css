@@ -971,3 +971,27 @@ html.overview-shut #project-panel { display: inline-flex; padding: 0 14px; font-
 @media (max-width: 400px) and (min-height: 521px) {
   .crumbs button:not(.crumb-x) { padding: 0 11px; }
 }
+
+/* Desktop render view: the infrastructure pill, the floor list and the phone sit in one row at the
+   bottom right, left of the zoom rail, so nothing covers the quick filter on the left. With the
+   apartment card open the row moves left together with the rail. main.js (measureDesktopDock) sets
+   the widths, which change with the language, and adds .dock-lift when the caption no longer fits
+   beside the row, so it goes above it. */
+@media (min-width: 820px) and (min-height: 521px) {
+  #app.is-render {
+    --dock-right: calc(var(--rail-right) + var(--rail-w) + 12px);
+    --dock-free-left: calc(var(--edge) + 300px + var(--space-4));
+    --dock-w: calc(var(--dock-phone-w, 70px) + var(--dock-floors-w, 0px) + var(--dock-infra-w, 0px));
+  }
+  #app.is-render.side-sheet { --dock-right: calc(var(--edge) + 390px + var(--space-4) + var(--rail-w) + 12px); }
+  #app.is-render .call-fab { left: auto; right: var(--dock-right); bottom: var(--bottom-safe); align-items: flex-end; }
+  #app.is-render #render-floors { left: auto; right: calc(var(--dock-right) + var(--dock-phone-w, 70px)); top: auto; bottom: calc(var(--bottom-safe) + 30px - var(--control-h) / 2); }
+  #app.is-render .layers { left: auto; right: calc(var(--dock-right) + var(--dock-phone-w, 70px) + var(--dock-floors-w, 0px) - var(--dock-infra-pad, 0px)); top: auto; bottom: calc(var(--bottom-safe) + 30px - var(--dock-infra-h, 44px) / 2); transform: none; margin: 0; }
+  #app.is-render .layers .places-panel { position: absolute; top: auto; bottom: calc(100% + var(--space-2)); left: auto; right: 0; width: min(460px, calc(100vw - 2 * var(--edge))); max-height: min(58dvh, calc(100dvh - 180px)); overflow: auto; }
+  #app.is-render:has(#places-panel:not([hidden])) .render-places { right: calc(var(--dock-right) + var(--dock-phone-w, 70px) + var(--dock-floors-w, 0px) + min(460px, calc(100vw - 2 * var(--edge))) + var(--space-2)); }
+  #app.is-render .render-spin { left: calc((var(--dock-free-left) + 100vw - var(--dock-right) - var(--dock-w)) / 2); max-width: calc(100vw - var(--dock-right) - var(--dock-w) - var(--dock-free-left) - 16px); margin-left: 0; }
+  #app.is-render.dock-lift .render-spin { left: calc((var(--dock-free-left) + 100vw - var(--dock-right)) / 2); bottom: calc(var(--bottom-safe) + 60px + var(--space-3)); max-width: calc(100vw - var(--dock-right) - var(--dock-free-left) - 16px); }
+  #app.is-render.dock-lift .render-places { bottom: calc(var(--bottom-safe) + 60px + var(--space-3) + 60px); }
+}
+/* An open infrastructure pill is dark, like the open block menu (it was cream text on cream). */
+.layers #places-btn[aria-expanded="true"], #app.is-render #places-btn[aria-expanded="true"] { background: var(--navy); color: var(--cream); border-color: var(--navy); }

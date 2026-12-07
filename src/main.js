@@ -14,6 +14,10 @@ import { PROJECT } from './project.config.js';
 const BASE = import.meta.env.BASE_URL;
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
+// Desktop and wide tablet: in the render view the infrastructure pill, the floor list and the phone sit
+// in one row at the bottom right ("desktop dock" in style.css, measured by measureDesktopDock).
+const DESKTOP_DOCK = window.matchMedia('(min-width: 820px) and (min-height: 521px)');
+const DOCK_INFRA = '#layers'; // the element that carries the infrastructure pill in the render view
 const fmtNum = (n) => n.toLocaleString('en-US');
 const m2 = () => (getLang() === 'en' ? 'm²' : getLang() === 'ru' ? 'м²' : 'მ²');
 const typeCode = (ty) => ty.code;
@@ -1978,6 +1982,7 @@ function placeRenderInfra() {
     const spin = document.querySelector('.render-spin');
     if (spin) spin.style.marginLeft = '';
   };
+  if (DESKTOP_DOCK.matches) { clear(); return; } // desktop: the CSS dock places the row
   if (!app.classList.contains('is-render') || !phone || !fab || getComputedStyle(fab).display === 'none' || phone.getBoundingClientRect().width < 8) {
     clear();
     return;
@@ -2012,6 +2017,45 @@ document.fonts?.ready?.then(() => placeRenderInfra());
 $('#call-fab-btn')?.addEventListener('click', () => setCallFab(!$('#call-fab')?.classList.contains('is-open')));
 document.addEventListener('click', (e) => { if (!e.target.closest('#call-fab')) setCallFab(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setCallFab(false); });
+// Desktop dock: give the CSS the widths of the row (they change with the language and with what is
+// shown), and lift the caption above the row when it no longer fits beside it.
+function measureDesktopDock() {
+  const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 1;
+  const fab = $('#call-fab');
+  const floors = $('#render-floors');
+  const infra = document.querySelector(DOCK_INFRA);
+  const pill = $('#places-btn');
+  const infraOn = shown(infra) && shown(pill);
+  app.style.setProperty('--dock-phone-w', `${shown(fab) ? 70 : 0}px`);
+  app.style.setProperty('--dock-floors-w', `${shown(floors) ? Math.ceil(floors.getBoundingClientRect().width) + 10 : 0}px`);
+  app.style.setProperty('--dock-infra-w', `${infraOn ? Math.ceil(pill.getBoundingClientRect().width) + 10 : 0}px`);
+  if (infraOn) {
+    const box = infra.getBoundingClientRect();
+    app.style.setProperty('--dock-infra-h', `${Math.round(box.height)}px`);
+    app.style.setProperty('--dock-infra-pad', `${Math.max(0, Math.round(box.right - pill.getBoundingClientRect().right))}px`);
+  }
+  const spin = document.querySelector('.render-spin');
+  let lift = false;
+  if (DESKTOP_DOCK.matches && app.classList.contains('is-render') && shown(spin)) {
+    const edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--edge')) || 20;
+    const row = [infraOn ? pill : null, floors, $('#call-fab-btn')].filter(shown).map((el) => el.getBoundingClientRect().left);
+    if (row.length) {
+      const label = $('#render-frame-label');
+      const natural = spin.getBoundingClientRect().width - (label?.clientWidth || 0) + (label?.scrollWidth || 0);
+      lift = natural > Math.min(...row) - (edge + 300 + 16) - 16;
+    }
+  }
+  if (app.classList.contains('dock-lift') !== lift) app.classList.toggle('dock-lift', lift);
+}
+if ('ResizeObserver' in window) {
+  const dockSizes = new ResizeObserver(() => measureDesktopDock());
+  for (const el of [$('#call-fab'), $('#render-floors'), $('#places-btn'), document.querySelector('.render-spin')]) if (el) dockSizes.observe(el);
+}
+new MutationObserver(() => measureDesktopDock()).observe(app, { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('resize', () => measureDesktopDock());
+DESKTOP_DOCK.addEventListener?.('change', () => measureDesktopDock());
+document.fonts?.ready?.then(() => measureDesktopDock());
+measureDesktopDock();
 $('#intro-close')?.addEventListener('click', () => setOverviewOpen(false));
 $('#project-panel')?.addEventListener('click', () => {
   const open = state.view === 'intro' && !document.documentElement.classList.contains('overview-shut');

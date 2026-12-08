@@ -615,21 +615,22 @@ test('visible text and image alts do not say tower', async ({ page }) => {
   await expect(page.locator('#render-img')).toHaveAttribute('alt', 'საილუსტრაციო ხედი');
 });
 
-test('russian intro says от and по состоянию на', async ({ page }, info) => {
+test('intro price line has no updated-on date', async ({ page }, info) => {
   test.skip(info.project.name !== '390', 'one phone width');
   await page.goto('/?lang=ru&view=3d');
   const avail = page.locator('#intro-avail');
   await expect(avail).toContainText('от $');
-  await expect(avail).toContainText('по состоянию на');
+  await expect(avail).not.toContainText('по состоянию на');
   await expect(avail).not.toContainText('from');
   await expect(avail).not.toContainText('as of');
   await page.goto('/?lang=en&view=3d');
   await expect(page.locator('#intro-avail')).toContainText('from $');
-  await expect(page.locator('#intro-avail')).toContainText('as of');
+  await expect(page.locator('#intro-avail')).not.toContainText('as of');
   await page.goto('/?lang=ka&view=3d');
   await expect(page.locator('#intro-avail')).toContainText('-დან');
-  await expect(page.locator('#intro-avail')).toContainText('მდგომარეობით');
+  await expect(page.locator('#intro-avail')).not.toContainText('მდგომარეობით');
   await expect(page.locator('#intro-avail')).not.toContainText('from');
+  await expect(page.locator('.intro-copy, #stat-src')).toHaveCount(0);
 });
 
 test('english and russian range labels', async ({ page }, info) => {

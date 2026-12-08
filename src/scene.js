@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
-import { floorBandState } from './floor-match.js';
+import { floorFreeShare, floorBandArcs, FLOOR_BAND_GREEN_HEX, FLOOR_BAND_RED_HEX, FLOOR_BAND_ALPHA } from './floor-match.js';
 import { PROJECT, floorElevation, floorTop } from './project.config.js';
 
 export const FLOOR_H = PROJECT.geometry.floorToFloorM;
@@ -134,12 +134,14 @@ function flatShapeGeo(pts, y) { const g = new THREE.ShapeGeometry(shapeFrom(pts)
 function extrudeY(pts, y0, h, opts = {}) { const g = new THREE.ExtrudeGeometry(shapeFrom(pts), { depth: h, bevelEnabled: false, ...opts }); g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); return g; }
 
 // vertical strip around an outline with u = metres/uScale, v = metres/vScale
-function stripGeo(pts, y0, y1, uScale, vScale) {
+function stripGeo(pts, y0, y1, uScale, vScale, closed = true) {
   const pos = [], uv = [], idx = []; let acc = 0; const n = pts.length;
-  for (let i = 0; i <= n; i++) {
-    const p = pts[i % n]; if (i > 0) { const q = pts[i - 1]; acc += Math.hypot(p[0] - q[0], p[1] - q[1]); }
+  const segments = closed ? n : Math.max(0, n - 1);
+  for (let i = 0; i <= segments; i++) {
+    const p = closed ? pts[i % n] : pts[i];
+    if (i > 0) { const q = closed ? pts[(i - 1) % n] : pts[i - 1]; acc += Math.hypot(p[0] - q[0], p[1] - q[1]); }
     pos.push(p[0], y0, p[1], p[0], y1, p[1]); uv.push(acc / uScale, y0 / vScale, acc / uScale, y1 / vScale);
-    if (i < n) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    if (i < segments) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   // ensure outward normals
@@ -331,9 +333,8 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
 
   // One residential shaft over the commercial ground floor (label only).
   // The tower stands out: window facade and a slab edge on each floor.
-  // Availability is a green or red tint over that facade. Context buildings stay plain.
-  const BAND_GREEN = 0x8b9b46;
-  const BAND_RED = 0xd22a24;
+  // Same free-share paint as the render overlay: green for available apartments,
+  // red for every other status, a hard stop where the two meet. Context buildings stay plain.
   const ft = facadeTextures();
   const towers = new Map();
   const floorBands = [];
@@ -359,27 +360,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     slabs.raycast = () => {};
     g.add(slabs);
     for (let floor = RES_FROM; floor <= resTo; floor++) {
-      const state = floorBandState(apartments, T.id, floor);
-      const gap = 0.22;
-      const y0 = floorElevation(floor) + gap / 2;
-      const mat = new THREE.MeshStandardMaterial({
-        color: state === 'free' ? BAND_GREEN : BAND_RED,
-        transparent: true,
-        opacity: state === 'nodata' ? 0 : (floor % 2 === 0 ? 0.62 : 0.48),
-        roughness: 0.85,
-        metalness: 0,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-        clippingPlanes: [clip],
-      });
-      const band = new THREE.Mesh(stripGeo(offsetPts(outline, 0.2), y0, floorTop(floor) - gap / 2, 8, 8), mat);
-      band.castShadow = false;
-      band.visible = state !== 'nodata';
-      band.userData = { kind: 'floor', id: T.id, floor };
-      g.add(band);
-      floorBands.push(band);
+      addFloorBand(g, offsetPts(outline, 0.2), apartments, T.id, floor, clip);
     }
     const roofG = new THREE.Group();
     const roof = new THREE.Mesh(flatShapeGeo(outline, shaftTop + 0.1), new THREE.MeshStandardMaterial({ color: 0x8f8a83, roughness: 0.9 }));
@@ -401,14 +382,60 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     towers.set(T.id, { T, group: g, outline, bodyMat, ring, ghost, roofG, clip, gclip, label: new THREE.Vector3(T.x, topY + 12, T.z) });
   }
   let openFloor = null;
-  function paintFloorBands(apartments) {
-    for (const band of floorBands) {
-      const state = floorBandState(apartments || [], band.userData.id, band.userData.floor);
-      const above = openFloor && band.userData.id === openFloor.id && band.userData.floor > openFloor.floor;
-      band.visible = state !== 'nodata' && !above;
-      band.material.color.setHex(state === 'free' ? BAND_GREEN : BAND_RED);
-      band.material.opacity = state === 'nodata' ? 0 : (band.userData.floor % 2 === 0 ? 0.62 : 0.48);
+  let hotFloor = null;
+  function bandMaterial(hex, clip) {
+    return new THREE.MeshStandardMaterial({
+      color: hex,
+      transparent: true,
+      opacity: FLOOR_BAND_ALPHA,
+      roughness: 0.85,
+      metalness: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      clippingPlanes: [clip],
+      emissive: 0x000000,
+    });
+  }
+  function addFloorBand(parent, outline, rows, id, floor, clip) {
+    const { share, total } = floorFreeShare(rows || [], id, floor);
+    const gap = 0.22;
+    const y0 = floorElevation(floor) + gap / 2;
+    const y1 = floorTop(floor) - gap / 2;
+    if (!total) return;
+    const arcs = floorBandArcs(outline, share);
+    const pieces = [];
+    if (arcs.green) pieces.push(['green', arcs.green, share >= 1]);
+    if (arcs.red) pieces.push(['red', arcs.red, share <= 0]);
+    for (const [part, pts, closed] of pieces) {
+      if (!pts || pts.length < 2) continue;
+      const mat = bandMaterial(part === 'green' ? FLOOR_BAND_GREEN_HEX : FLOOR_BAND_RED_HEX, clip);
+      const band = new THREE.Mesh(stripGeo(pts, y0, y1, 8, 8, closed), mat);
+      band.castShadow = false;
+      band.userData = { kind: 'floor', id, floor, part, share };
+      parent.add(band);
+      floorBands.push(band);
     }
+  }
+  function toneFloorBands() {
+    for (const band of floorBands) {
+      const hot = hotFloor && band.userData.id === hotFloor.id && band.userData.floor === hotFloor.floor;
+      const selected = openFloor && band.userData.id === openFloor.id && band.userData.floor === openFloor.floor;
+      band.material.emissive.setHex(hot || selected ? 0xffffff : 0x000000);
+      band.material.emissiveIntensity = hot ? 0.22 : selected ? 0.12 : 0;
+    }
+  }
+  function paintFloorBands(rows) {
+    const next = rows || [];
+    for (const band of floorBands) {
+      const { share, total } = floorFreeShare(next, band.userData.id, band.userData.floor);
+      const above = openFloor && band.userData.id === openFloor.id && band.userData.floor > openFloor.floor;
+      const show = total > 0 && !above && (band.userData.part === 'green' ? share > 0 : share < 1);
+      band.visible = show;
+      band.material.opacity = show ? FLOOR_BAND_ALPHA : 0;
+    }
+    toneFloorBands();
     request();
   }
 
@@ -483,6 +510,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     for (const band of floorBands) {
       if (band.userData.id === towerId && band.userData.floor > floor) band.visible = false;
     }
+    toneFloorBands();
     shadowsDirty();
     return new THREE.Vector3(T.x, y0, T.z);
   }
@@ -492,6 +520,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     openFloor = null;
     towers.forEach((tw) => { tw.clip.constant = 1e5; tw.gclip.constant = -1e5; tw.ghost.visible = false; tw.roofG.visible = true; });
     for (const band of floorBands) if (band.material.opacity > 0) band.visible = true;
+    toneFloorBands();
     shadowsDirty();
     restoreView();
   }
@@ -1772,7 +1801,21 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; autoRotate = false; });
   renderer.domElement.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onPick?.(pick(e)); down = null; });
   let hoverT = 0;
-  renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - hoverT < 60) return; hoverT = now; const h = pick(e); renderer.domElement.style.cursor = h ? 'pointer' : ''; onHover?.(h, e); });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const now = performance.now();
+    if (now - hoverT < 60) return;
+    hoverT = now;
+    const h = pick(e);
+    renderer.domElement.style.cursor = h ? 'pointer' : '';
+    const next = h?.kind === 'floor' ? { id: h.id, floor: h.floor } : null;
+    if ((next?.id || null) !== (hotFloor?.id || null) || (next?.floor || null) !== (hotFloor?.floor || null)) {
+      hotFloor = next;
+      toneFloorBands();
+      request();
+    }
+    onHover?.(h, e);
+  });
 
   function frame() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; if (w < 820 && !realCam) camera.setViewOffset(w, h, 0, h * 0.17, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); request(); }
   frame();

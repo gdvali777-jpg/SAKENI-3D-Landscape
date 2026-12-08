@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { floorFreeShare, floorShareFill, FLOOR_BAND_GREEN, FLOOR_BAND_RED } from '../../src/floor-match.js';
+import { floorFreeShare, floorShareFill, floorBandArcs, FLOOR_BAND_GREEN, FLOOR_BAND_RED } from '../../src/floor-match.js';
 
 const apt = (floor, status) => ({ block: 'A', floor, status });
 const list = [
@@ -27,4 +27,14 @@ test('nothing free stays solid red, all free stays solid green', () => {
 
 test('a block without inventory has no fill', () => {
   assert.equal(floorShareFill(list, 'XX', 2).fill, null);
+});
+
+test('a mixed floor splits the outline at the free share', () => {
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const mixed = floorBandArcs(square, 0.25);
+  assert.deepEqual(mixed.green, [[0, 0], [10, 0]]);
+  assert.deepEqual(mixed.red[0], [10, 0]);
+  assert.deepEqual(mixed.red[mixed.red.length - 1], [0, 0]);
+  assert.equal(floorBandArcs(square, 0).green, null);
+  assert.equal(floorBandArcs(square, 1).red, null);
 });

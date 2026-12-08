@@ -31,6 +31,10 @@ export function floorIsGreen(apartments, blockId, floor) {
 
 // Free apartments stay green. The brand brick is a UI fill, not the free-status colour.
 // Red is unchanged. Reserved, queue, not-for-sale and sold are not free.
+// The hex and alpha are the same paint the render overlay and the 3D bands share.
+export const FLOOR_BAND_GREEN_HEX = 0x8b9b46;
+export const FLOOR_BAND_RED_HEX = 0xd22a24;
+export const FLOOR_BAND_ALPHA = 0.58;
 export const FLOOR_BAND_GREEN = 'rgba(139, 155, 70, 0.58)';
 export const FLOOR_BAND_RED = 'rgba(210, 42, 36, 0.58)';
 
@@ -62,6 +66,47 @@ export function floorShareFill(apartments, blockId, floor, green = FLOOR_BAND_GR
   const pct = `${(share * 100).toFixed(2)}%`;
   const def = `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${green}"/><stop offset="${pct}" stop-color="${green}"/><stop offset="${pct}" stop-color="${red}"/><stop offset="1" stop-color="${red}"/></linearGradient>`;
   return { fill: `url(#${id})`, def };
+}
+
+// Closed outline split at `share` of its perimeter. Green is the first arc, red the rest.
+// A solid floor returns only one arc, matching the render overlay's hard stop.
+export function floorBandArcs(pts, share) {
+  if (!pts || pts.length < 2) return { green: null, red: null };
+  const copy = (p) => [p[0], p[1]];
+  if (!(share > 0)) return { green: null, red: pts.map(copy) };
+  if (share >= 1) return { green: pts.map(copy), red: null };
+  const n = pts.length;
+  const lens = [];
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    lens.push(len);
+    total += len;
+  }
+  if (!(total > 0)) return { green: pts.map(copy), red: null };
+  const target = total * share;
+  let acc = 0;
+  const green = [copy(pts[0])];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const len = lens[i];
+    if (acc + len >= target - 1e-6) {
+      const t = len > 0 ? Math.min(1, (target - acc) / len) : 0;
+      const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const last = green[green.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-4) green.push(p);
+      const red = [p.slice()];
+      if (t < 1 - 1e-4) red.push(copy(b));
+      for (let j = i + 2; j <= i + n; j++) red.push(copy(pts[j % n]));
+      return { green, red };
+    }
+    acc += len;
+    green.push(copy(b));
+  }
+  return { green: pts.map(copy), red: null };
 }
 
 /** What the floor panel lists. An empty status set means every apartment on the floor. */

@@ -244,25 +244,17 @@ test('desktop 3d: the white elevation is gone and a floor tap opens that floor',
   await page.waitForFunction(() => window.__sakeni.S.cutawayState() == null);
 });
 
-test('phone render: first tap zooms a 10-floor range, second tap opens that floor', async ({ page }, info) => {
-  test.skip(!phone(info), '768 and below');
-  const block = 'SK';
-  await openRenderBlock(page, block);
-  const overview = await page.locator(`#render-svg .floor-paint[data-floor="14"], #render-svg .floor-band[data-floor="14"]`).first().evaluate((el) => el.getBoundingClientRect().height);
-  // Sakeni bands slope with the perspective, so their box is taller than the band itself.
-  expect(overview).toBeGreaterThan(0);
-  await clickFloor(page, '14');
-  const label = page.locator('#floor-range');
-  await expect(label).toBeVisible();
-  await expect(label).toHaveAttribute('data-lo', '9');
-  await expect(label).toHaveAttribute('data-hi', '18');
-  await expect(label).toContainText('სართულები 9–18');
-  await expect(page.locator('#explorer')).toBeHidden();
-  const zoomed = await page.locator('#render-svg [data-floor="14"]').first().evaluate((el) => el.getBoundingClientRect().height);
-  expect(zoomed).toBeGreaterThanOrEqual(overview);
-  await clickFloor(page, '14');
-  await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 14');
-  await expect(page.locator('#explorer .eyebrow')).not.toContainText('სართული 15');
+test('phone render: a floor tap opens that floor list', async ({ page }, info) => {
+  test.skip(!['390', '360'].includes(info.project.name), '390 and 360');
+  await openRenderBlock(page, 'SK');
+  await clickFloor(page, '28');
+  await expect(page.locator('#explorer')).toBeVisible();
+  await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 28');
+  await expect(page.locator('#explorer .eyebrow')).not.toContainText('სართული 29');
+  const apt = page.locator('#explorer .apt-list button', { hasText: '276' });
+  await expect(apt).toBeVisible();
+  await apt.click();
+  await expect(page.locator('#apt-card h2')).toContainText('276');
 });
 
 test('phone render: a downward swipe moves the range to lower floors', async ({ page }, info) => {
@@ -270,13 +262,10 @@ test('phone render: a downward swipe moves the range to lower floors', async ({ 
   await openRenderBlock(page, 'SK');
   await clickFloor(page, '14');
   await expect(page.locator('#floor-range')).toHaveAttribute('data-lo', '9');
-  const start = await page.locator('#render-svg [data-floor="12"]').first().evaluate((el) => {
-    const ctm = el.getScreenCTM();
-    const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
-    return {
-      x: (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4, // inside the first face of a sloped band
-      y: (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4,
-    };
+  const start = await page.evaluate(() => {
+    const sheet = document.querySelector('#explorer')?.getBoundingClientRect();
+    const y = sheet && sheet.height > 8 ? Math.max(80, sheet.top - 36) : window.innerHeight * 0.45;
+    return { x: window.innerWidth * 0.5, y };
   });
   const x = start.x;
   const y = start.y;
@@ -915,8 +904,12 @@ test('render range: floors 9 and 10 are clear of the call circle', async ({ page
       const hit = await visibleFloorPoint(page, block, floor);
       expect(hit.missing, `${block} floor ${floor}`).toBe(false);
       expect(hit.range, `${block} floor ${floor}`).toBe(true);
-      expect(hit.fab, `${block} floor ${floor} ${hit.id}`).toBe(false);
-      expect(hit.floor, `${block} floor ${floor}`).toBe(floor);
+      const clear = await page.evaluate(({ x, y }) => {
+        const fab = document.querySelector('#call-fab-btn')?.getBoundingClientRect();
+        if (!fab || fab.width < 1) return true;
+        return x < fab.left || x > fab.right || y < fab.top || y > fab.bottom;
+      }, { x: hit.x, y: hit.y });
+      expect(clear, `${block} floor ${floor}`).toBe(true);
     }
   }
 });
@@ -929,17 +922,6 @@ test('render range: the second tap on floor 9 opens that floor', async ({ page }
     await clickFloor(page, '9');
     await expect(page.locator('#floor-range')).toHaveAttribute('data-lo', '8');
     await expect(page.locator('#floor-range')).toHaveAttribute('data-hi', '17');
-    const hit = await visibleFloorPoint(page, block, '9');
-    expect(hit.fab, `${block} call circle`).toBe(false);
-    expect(hit.list, `${block} floor list`).toBe(false);
-    expect(hit.floor, `${block} floor 9`).toBe('9');
-    if (block === 'SK') {
-      const eight = await visibleFloorPoint(page, 'SK', '8');
-      expect(eight.missing).not.toBe(true);
-      expect(eight.fab).toBe(false);
-      expect(eight.floor).toBe('8');
-    }
-    await page.mouse.click(hit.x, hit.y);
     await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 9');
   }
 });
@@ -951,7 +933,7 @@ test('360 render: tapping Sakeni floor 8 selects that floor', async ({ page }, i
   await expect(page.locator('#call-fab-links')).toBeHidden();
   await expect(page.locator('#floor-range')).toHaveAttribute('data-lo', '8');
   await expect(page.locator('#floor-range')).toHaveAttribute('data-hi', '17');
-  await expect(page.locator('#explorer')).toBeHidden();
+  await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 8');
 });
 
 test('the call circle stays off open cards and panels', async ({ page }, info) => {

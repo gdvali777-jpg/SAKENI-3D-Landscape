@@ -22,19 +22,6 @@ const fmtNum = (n) => n.toLocaleString('en-US');
 const m2 = () => (getLang() === 'en' ? 'm²' : getLang() === 'ru' ? 'м²' : 'მ²');
 const typeCode = (ty) => ty.code;
 const srcBadge = (a) => (a.sample ? `<span class="sample-badge">${t('sample')}</span>` : '');
-const stampDay = (raw) => {
-  const d = String(raw || '').slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('.') : '';
-};
-const stampTime = () => {
-  const time = state.doc?.meta?.site_snapshot?.time;
-  return /^\d{2}:\d{2}$/.test(time || '') ? time : '';
-};
-const snapDate = () => {
-  const day = stampDay(state.doc?.meta.site_snapshot?.date);
-  const time = stampTime();
-  return day ? (time ? `${day} ${time}` : day) : '';
-};
 const orientLabel = (o) => (STRINGS[getLang()].dirs || {})[o] || o;
 // Whole dollars as before; a price with cents always shows two decimals ($138,720.50, not $138,720.5).
 const fmtUsd = (n) => (n == null ? '—' : '$' + (Number.isInteger(+n) ? fmtNum(+n) : (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
@@ -187,8 +174,6 @@ function applyI18n() {
   $('#call-fab-btn')?.setAttribute('aria-label', t('call'));
   document.querySelector('.header-nav')?.setAttribute('aria-label', t('navLabel'));
   refreshIntroToggle();
-  const srcLink = document.querySelector('#stat-src');
-  if (srcLink) srcLink.href = t('statSrcUrl');
   const collapsed = $('#explorer').classList.contains('is-collapsed');
   $('#explorer-close').setAttribute('aria-label', t('close'));
   $('#explorer-close').title = t('close');
@@ -812,15 +797,6 @@ $('#crumbs').addEventListener('click', (e) => {
 
 function blockOf(id) { return state.doc.blocks.find((x) => x.id === id); }
 function blockSource(id) { return blockOf(id)?.source; }
-function updatedOn() {
-  const day = stampDay(state.doc?.meta?.updated || state.doc?.meta?.site_snapshot?.date || '');
-  const time = stampTime();
-  return day ? (time ? `${day} ${time}` : day) : '';
-}
-function updatedNote() {
-  const d = updatedOn();
-  return d ? `${t('infoUpdated')} ${d}` : t('infoUpdated');
-}
 function freeCount(id) { return state.doc.apartments.filter((a) => a.block === id && a.status === 'available').length; }
 function paintIntro() {
   const el = $('#intro-avail'); if (!el || !state.doc) return;
@@ -829,9 +805,7 @@ function paintIntro() {
   const min = prices.length ? Math.min(...prices) : null;
   const lang = getLang();
   const from = min == null ? '' : (lang === 'ka' ? ` · ${fmtUsd(min)}-დან` : lang === 'ru' ? ` · от ${fmtUsd(min)}` : ` · from ${fmtUsd(min)}`);
-  const d = snapDate();
-  const asOf = d ? (lang === 'ka' ? ` · ${d}-ის მდგომარეობით` : lang === 'ru' ? ` · по состоянию на ${d}` : ` · as of ${d}`) : '';
-  el.textContent = `${free.length} ${t('freeApts')}${from}${asOf}`;
+  el.textContent = `${free.length} ${t('freeApts')}${from}`;
 }
 function legend(id) {
   const present = new Set(state.doc.apartments.filter((a) => a.block === id).map((a) => a.status));
@@ -881,7 +855,7 @@ function renderExplorer() {
     const countClass = !statusFilterOn() ? '' : sts.length === 1 ? `count-${sts[0]}` : 'count-mixed';
     writeHtml(el, `<p class="eyebrow">${towerName(b.id)}</p><h2>${t('chooseFloor')}</h2><p>${t('residentialFloors')} · ${filteredCount(blockApts)} ${t('apartments')}</p>${legend(b.id)}
       <div class="floor-grid ${countClass}" role="group" aria-label="${t('chooseFloor')}">${floors.map((f) => { const n = floorCount(b.id, f); return `<button data-floor="${f}" class="${n ? '' : 'none'}" aria-label="${esc(t('floor'))} ${f}, ${esc(floorCountLabel(n))}"><b>${f}</b><small>${n}</small></button>`; }).join('')}</div>
-      <p class="note">${b.typical_floor_plan ? `<a href="${BASE}${b.typical_floor_plan}" target="_blank" rel="noopener">${t('typeL')} ↗</a> · ` : ''}${esc(updatedNote())}</p>`);
+      ${b.typical_floor_plan ? `<p class="note"><a href="${BASE}${b.typical_floor_plan}" target="_blank" rel="noopener">${t('typeL')} ↗</a></p>` : ''}`);
   } else if (state.view === 'floor') {
     const block = blockOf(state.tower);
     if (block && !block.has_data) {
@@ -901,8 +875,7 @@ function renderExplorer() {
         : `<p class="floor-empty">${esc(t('floorNone'))}</p>`);
     writeHtml(el, `<p class="eyebrow">${esc(towerName(state.tower))} · ${esc(t('floor'))} ${esc(state.floor)}</p><h2>${esc(floorHeading(listed.length))}</h2>${totalLine}<p>${renderMode ? t('selectAptList') : t('selectApt')}</p>${legend(state.tower)}
       ${list}
-      <div class="floor-grid" style="margin-top:10px;grid-template-columns:repeat(2,1fr)">${state.floor < (block?.residential_floors?.[1] ?? 18) ? `<button data-floor="${state.floor + 1}">↑ ${state.floor + 1}</button>` : '<span></span>'}${state.floor > (block?.residential_floors?.[0] ?? 2) ? `<button data-floor="${state.floor - 1}">↓ ${state.floor - 1}</button>` : ''}</div>
-      <p class="note">${esc(updatedNote())}</p>`);
+      <div class="floor-grid" style="margin-top:10px;grid-template-columns:repeat(2,1fr)">${state.floor < (block?.residential_floors?.[1] ?? 18) ? `<button data-floor="${state.floor + 1}">↑ ${state.floor + 1}</button>` : '<span></span>'}${state.floor > (block?.residential_floors?.[0] ?? 2) ? `<button data-floor="${state.floor - 1}">↓ ${state.floor - 1}</button>` : ''}</div>`);
   }
 }
 const ROOF_KINDS = ['studio', '1br', '2br', '3br', 'penthouse'];
@@ -1090,7 +1063,6 @@ function renderCard() {
       <div><small>${t('orientation')}</small><b>${a.facing ? orientLabel(a.facing) : '—'}</b></div>
       ${showsPrice(a) && a.price_per_m2_usd ? `<div><small>${t('price')}</small><b>${fmtUsd(a.price_per_m2_usd)} / ${m2()}</b></div>` : ''}
     </div>
-    <p class="note">${esc(updatedNote())}</p>
     </div>
     <div class="cta-row">${aptActions(a)}</div>`);
   document.querySelectorAll('[data-call="render"][data-via="whatsapp"]').forEach(wireCall);
@@ -1385,7 +1357,6 @@ function renderFilters() {
     <p><b>${shownCount}</b> ${t('results')}</p>
     <ul class="apt-list results" aria-label="${t('list')}">${shown.slice(0, filterLimit).map((a) => `<li><button data-apt="${a.id}"><i class="dot ${a.status}"></i><span><b>№ ${a.number}</b> · ${towerName(a.block)} · ${t('floor')} ${a.floor}<br/><span class="meta">${kindLabel(a.type.kind)} · ${a.area} ${m2()} · ${statusLabel(a.status)}</span></span>${showsPrice(a) ? `<span class="pr">${priceOf(a)}</span>` : ''}</button></li>`).join('') || `<li>${t('noResults')}</li>`}</ul>
     ${shown.length > filterLimit ? `<button type="button" class="btn-ghost more" data-more>${t('showMore')} (+${Math.min(40, shown.length - filterLimit)})</button>` : ''}
-    <p class="note">${esc(updatedNote())}</p>
     <div class="filter-foot"><button class="btn-ghost" data-reset>${t('reset')}</button><button class="primary" data-close>${t('showList')} (${shownCount})</button></div>`;
   el.scrollTop = scroll;
   placeBlockMenu();

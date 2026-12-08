@@ -1646,30 +1646,32 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     frameTowerSpan(id, floorElevation(lo) ?? (lo - 1) * FLOOR_H, floorTop(hi) ?? hi * FLOOR_H);
   }
   function floorScreenPoint(id, floor) {
-    const band = floorBands.find((b) => b.userData.id === id && b.userData.floor === floor && b.visible);
-    if (!band) return null;
-    band.updateWorldMatrix(true, false);
-    const pos = band.geometry.attributes.position;
+    const bands = floorBands.filter((b) => b.userData.id === id && b.userData.floor === floor && b.visible);
+    if (!bands.length) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector3();
     let best = null;
     let bestD = Infinity;
     const midX = rect.left + rect.width * 0.42;
-    for (let i = 0; i + 1 < pos.count; i += 2) {
-      const a = new THREE.Vector3().fromBufferAttribute(pos, i);
-      const b = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
-      v.copy(a).add(b).multiplyScalar(0.5);
-      band.localToWorld(v);
-      const p = v.clone().project(camera);
-      if (p.z < -1 || p.z > 1) continue;
-      const x = (p.x * 0.5 + 0.5) * rect.width + rect.left;
-      const y = (-p.y * 0.5 + 0.5) * rect.height + rect.top;
-      if (x < rect.left + 4 || x > rect.right - 4 || y < rect.top + 4 || y > rect.bottom - 4) continue;
-      if (document.elementFromPoint(x, y) !== renderer.domElement) continue;
-      const hit = pick({ clientX: x, clientY: y });
-      if (hit?.kind !== 'floor' || hit.id !== id || hit.floor !== floor) continue;
-      const d = Math.abs(x - midX);
-      if (d < bestD) { bestD = d; best = { x, y }; }
+    for (const band of bands) {
+      band.updateWorldMatrix(true, false);
+      const pos = band.geometry.attributes.position;
+      for (let i = 0; i + 1 < pos.count; i += 2) {
+        const a = new THREE.Vector3().fromBufferAttribute(pos, i);
+        const b = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
+        v.copy(a).add(b).multiplyScalar(0.5);
+        band.localToWorld(v);
+        const p = v.clone().project(camera);
+        if (p.z < -1 || p.z > 1) continue;
+        const x = (p.x * 0.5 + 0.5) * rect.width + rect.left;
+        const y = (-p.y * 0.5 + 0.5) * rect.height + rect.top;
+        if (x < rect.left + 4 || x > rect.right - 4 || y < rect.top + 4 || y > rect.bottom - 4) continue;
+        if (document.elementFromPoint(x, y) !== renderer.domElement) continue;
+        const hit = pick({ clientX: x, clientY: y });
+        if (hit?.kind !== 'floor' || hit.id !== id || hit.floor !== floor) continue;
+        const d = Math.abs(x - midX);
+        if (d < bestD) { bestD = d; best = { x, y }; }
+      }
     }
     return best;
   }

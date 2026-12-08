@@ -404,8 +404,8 @@ export async function createRenderView(opts) {
     layout();
   }
 
-  // GD approved this for widths up to 768 only. It replaces the earlier rule that
-  // the first floor tap opens the apartment list. Desktop still opens immediately.
+  // Phone widths still frame a 10-floor window so the bands are large enough to hit.
+  // The tap also opens that floor's list, the same panel the 3D view opens.
   function phoneBands() {
     return matchMedia('(max-width: 768px)').matches;
   }
@@ -488,11 +488,12 @@ export async function createRenderView(opts) {
     focusRange({ block: range.block, lo, hi });
   }
   function openFloor(block, floor) {
-    if (phoneBands() && (!range || range.block !== block || floor < range.lo || floor > range.hi)) {
-      focusRange({ block, ...windowFor(floor) });
-      return;
-    }
+    // setBlock, which onFloor calls, clears a phone range. Frame the floors after that,
+    // and always open the floor list. A tap must not stop at the block.
+    const frame = phoneBands() && (!range || range.block !== block || floor < range.lo || floor > range.hi);
+    const window = frame ? windowFor(floor) : null;
     opts.onFloor(block, floor);
+    if (frame) focusRange({ block, ...window });
   }
 
   function bandFill(block, floor) {

@@ -8,12 +8,19 @@ name: Refresh inventory from Bitrix
 # so that run is not the gate.
 # A merge made with the workflow token does not start the Pages workflow, so
 # this job starts it with workflow_dispatch.
+# The 10:00 and 22:00 Tbilisi slots also have later backup times. A backup
+# exits when a successful refresh for that slot already finished. An early
+# start waits until the slot. Runs cannot overlap.
 # Needs the repository secret BITRIX_WEBHOOK_URL. Without it the job does nothing.
 # The script only calls Bitrix list/get methods.
 
 on:
   schedule:
-    - cron: '0 6,18 * * 1-6'   # 10:00 and 22:00 Asia/Tbilisi, Monday–Saturday (06:00 and 18:00 UTC). No Sunday.
+    # 10:00 and 22:00 Asia/Tbilisi (06:00 and 18:00 UTC), Monday–Saturday. No Sunday.
+    - cron: '0 6,18 * * 1-6'
+    # Backups when GitHub drops or delays the slot. They no-op after a success.
+    - cron: '20,40 6,18 * * 1-6'
+    - cron: '10 7,19 * * 1-6'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -25,7 +32,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: write
-  checks: write
+  statuses: write
 
 concurrency:
   group: refresh-inventory
@@ -35,18 +42,70 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
+      - name: Skip a backup when this slot already refreshed
+        id: slot
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          today=$(date -u +%Y-%m-%d)
+          morning=$(date -u -d "$today 06:00:00" +%s)
+          evening=$(date -u -d "$today 18:00:00" +%s)
+          pre=1800
+          if [ "$now" -ge $((morning - pre)) ] && [ "$now" -lt $((evening - pre)) ]; then
+            slot=$morning
+            label="10:00 Tbilisi"
+          elif [ "$now" -ge $((evening - pre)) ]; then
+            slot=$evening
+            label="22:00 Tbilisi"
+          else
+            slot=$(date -u -d "$today 18:00:00 -1 day" +%s)
+            label="22:00 Tbilisi"
+          fi
+          if [ "$now" -lt "$slot" ]; then
+            wait=$((slot - now))
+            echo "This run is ${wait}s early for ${label}. Waiting until the slot."
+            sleep "$wait"
+          fi
+          since=$(date -u -d "@$((slot - pre))" +%Y-%m-%dT%H:%M:%SZ)
+          count=$(gh run list --workflow=refresh-inventory.yml --limit 30 \
+            --json databaseId,conclusion,createdAt \
+            --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and .conclusion == \"success\" and .createdAt >= \"$since\")] | length")
+          if [ "${count:-0}" -ge 1 ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Backup refresh skipped"
+              echo "A successful refresh for the ${label} slot already finished after ${since}."
+              echo "This run did not read the catalog again."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Slot ${label} already refreshed. Nothing to do."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Refreshing the ${label} slot"
+              echo "No successful refresh since ${since}."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Checkout
+        if: github.event_name != 'schedule' || steps.slot.outputs.needed == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node
+        if: github.event_name != 'schedule' || steps.slot.outputs.needed == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Check data tests
+        if: github.event_name != 'schedule' || steps.slot.outputs.needed == 'true'
         run: node --test tests/data/*.test.mjs
 
       - name: Read Bitrix and update the data file
+        if: github.event_name != 'schedule' || steps.slot.outputs.needed == 'true'
         env:
           BITRIX_WEBHOOK_URL: ${{ secrets.BITRIX_WEBHOOK_URL }}
         run: |
@@ -58,19 +117,23 @@ jobs:
 
       - name: Open a pull request when the catalog changed
         id: publish
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ inputs.dry_run != true && (github.event_name != 'schedule' || steps.slot.outputs.needed == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if git diff --quiet -- public/data/apartments.json; then
             echo "No changes in Bitrix."
+            echo "The catalog matches the site. Nothing was published." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           extra=$(git status --porcelain | grep -v 'public/data/apartments.json$' || true)
           if [ -n "$extra" ]; then
             echo "Refusing to publish because files other than public/data/apartments.json changed:"
             echo "$extra"
+            echo "### Refresh failed" >> "$GITHUB_STEP_SUMMARY"
+            echo "Files other than public/data/apartments.json changed, so nothing was published." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           stamp=$(TZ=Asia/Tbilisi date +%Y-%m-%d-%H%M%S)
@@ -81,6 +144,7 @@ jobs:
           git add public/data/apartments.json
           git commit -m "Refresh Sakeni inventory from Bitrix (${stamp:0:10})"
           git push -u origin "$branch"
+          sha=$(git rev-parse HEAD)
           url=$(gh pr create --base main --head "$branch" \
             --title "Refresh Sakeni inventory from Bitrix" \
             --body "Automated inventory refresh. The only file in this pull request is \`public/data/apartments.json\`. UI smoke runs in the refresh job before merge.")
@@ -88,8 +152,9 @@ jobs:
           {
             echo "branch=$branch"
             echo "pr=$url"
-            echo "sha=$(git rev-parse HEAD)"
+            echo "sha=$sha"
           } >> "$GITHUB_OUTPUT"
+          echo "Opened ${url} for catalog changes." >> "$GITHUB_STEP_SUMMARY"
 
       - name: UI smoke on the updated catalog
         if: ${{ success() && steps.publish.outputs.branch != '' }}
@@ -102,30 +167,66 @@ jobs:
         if: ${{ success() && steps.publish.outputs.branch != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_URL: ${{ steps.publish.outputs.pr }}
+          SHA: ${{ steps.publish.outputs.sha }}
         run: |
           set -euo pipefail
-          url="${{ steps.publish.outputs.pr }}"
-          sha="${{ steps.publish.outputs.sha }}"
-          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh api "repos/${GITHUB_REPOSITORY}/check-runs" \
-            -f name="UI smoke" \
-            -f head_sha="$sha" \
-            -f status="completed" \
-            -f conclusion="success" \
-            -f started_at="$now" \
-            -f completed_at="$now" \
-            -f details_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-            || echo "Could not record the UI smoke check."
-          merged=0
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            if gh pr merge "$url" --squash --delete-branch; then
-              merged=1
+          run_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
+          # The create-status response has state and context, and no commit SHA.
+          posted=$(gh api --method POST "repos/${GH_REPO}/statuses/${SHA}" \
+            -f state=success \
+            -f context='UI smoke' \
+            -f target_url="$run_url" \
+            -f description="UI smoke passed in refresh run ${GITHUB_RUN_ID}" \
+            --jq '.state + " " + .context')
+          echo "Recorded commit status: $posted"
+          case "$posted" in
+            "success UI smoke") ;;
+            *)
+              echo "### Refresh failed" >> "$GITHUB_STEP_SUMMARY"
+              echo "The UI smoke status was not recorded for ${SHA}." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+          recorded=$(gh api "repos/${GH_REPO}/commits/${SHA}/statuses" \
+            --jq "[.[] | select(.context == \"UI smoke\" and .state == \"success\" and .target_url == \"$run_url\")] | length")
+          if [ "${recorded:-0}" -lt 1 ]; then
+            echo "### Refresh failed" >> "$GITHUB_STEP_SUMMARY"
+            echo "UI smoke success for this run was not found on ${SHA}." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          number="${PR_URL##*/}"
+          merged=$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .merged)
+          if [ "$merged" != "true" ]; then
+            gh api --method PUT "repos/${GH_REPO}/pulls/${number}/merge" \
+              -f merge_method=squash \
+              -f commit_title="Refresh Sakeni inventory from Bitrix" \
+              -f commit_message="Automated inventory refresh. The only file is public/data/apartments.json." \
+              >/dev/null || true
+          fi
+          merged="false"
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            merged=$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .merged)
+            if [ "$merged" = "true" ]; then
               break
             fi
-            sleep 3
+            sleep 5
           done
-          if [ "$merged" != 1 ]; then
-            gh pr merge "$url" --squash --delete-branch --admin
+          if [ "$merged" != "true" ]; then
+            echo "### Refresh failed" >> "$GITHUB_STEP_SUMMARY"
+            echo "UI smoke passed on ${SHA} but ${PR_URL} did not merge." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
-          # A merge made with the workflow token does not start other workflows, so start the deploy here.
+          branch=$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .head.ref)
+          gh api --method DELETE "repos/${GH_REPO}/git/refs/heads/${branch}" || true
           gh workflow run pages.yml --ref main
+          echo "Merged ${PR_URL} and started the Pages deploy." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed refresh
+        if: failure()
+        run: |
+          {
+            echo "### Inventory refresh failed"
+            echo "The job stopped before the catalog could be published. The failed step above has the reason."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1007,7 +1007,7 @@ html.overview-shut #project-panel { display: inline-flex; padding: 0 14px; font-
 /* Language menu (KA / EN / RU), opened from the header language chip. */
 .lang-menu { position: fixed; z-index: var(--z-overlay); display: flex; flex-direction: column; min-width: 150px; padding: 6px; border-radius: var(--radius-md); background: var(--surface-strong); color: var(--text); box-shadow: 0 8px 24px rgba(26, 17, 32, .18); }
 .lang-menu[hidden] { display: none; }
-.lang-menu button { min-height: var(--control-h); padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: var(--font-md); text-align: left; cursor: pointer; }
+.lang-menu button { min-height: var(--control-h); padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: var(--font-md); text-align: start; cursor: pointer; }
 .lang-menu button:hover { background: rgba(26, 17, 32, .07); }
 .lang-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .lang-menu button[aria-checked="true"] { font-weight: 700; background: color-mix(in srgb, var(--primary) 16%, transparent); }

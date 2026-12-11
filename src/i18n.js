@@ -1,5 +1,6 @@
 // UI strings. Georgian is primary; English is the toggle.
 // Project description texts are the official copy supplied by Biograpi Living (Nov 2026).
+import { RTL_LANGS, fromEnglish } from './i18n-rtl.js';
 export const STRINGS = {
   ka: {
     brandGroup: 'ბიოგრაფი ლივინგ',
@@ -347,13 +348,19 @@ export const STRINGS = {
     poiCat: { park: 'Парк', metro: 'Метро', school: 'Учёба', bus: 'Остановка', health: 'Клиника', bank: 'Банк', shop: 'Супермаркет', pharmacy: 'Аптека', kinder: 'Детский сад', church: 'Церковь' },
   },
 };
-export const LANGS = ['ka', 'en', 'ru'];
+export const LANGS = ['ka', 'en', 'ru', 'he', 'ar'];
+export { RTL_LANGS };
+STRINGS.he = fromEnglish('he', STRINGS.en);
+STRINGS.ar = fromEnglish('ar', STRINGS.en);
 // Each language is named in itself, so a visitor finds their own whatever the page shows.
-export const LANG_NAMES = { ka: 'ქართული', en: 'English', ru: 'Русский' };
+export const LANG_NAMES = { ka: 'ქართული', en: 'English', ru: 'Русский', he: 'עברית', ar: 'العربية' };
 // First visit with no ?lang and no saved choice: a browser set to Russian opens in Russian.
 export function browserLang(nav = typeof navigator === 'undefined' ? null : navigator) {
   const first = (nav && ((nav.languages && nav.languages[0]) || nav.language)) || '';
-  return /^ru\b/i.test(first) ? 'ru' : 'ka';
+  if (/^ru\b/i.test(first)) return 'ru';
+  if (/^(he|iw)\b/i.test(first)) return 'he';
+  if (/^ar\b/i.test(first)) return 'ar';
+  return 'ka';
 }
 function storedLang() {
   try { return localStorage.getItem('sakeni-lang'); } catch { return null; }
@@ -372,6 +379,7 @@ export const setLang = (l) => {
   lang = LANGS.includes(l) ? l : 'ka';
   try { localStorage.setItem('sakeni-lang', lang); } catch { /* private mode */ }
   document.documentElement.lang = lang;
+  document.documentElement.dir = RTL_LANGS.includes(lang) ? 'rtl' : 'ltr';
 };
 export const t = (k) => {
   const cur = STRINGS[lang]?.[k];

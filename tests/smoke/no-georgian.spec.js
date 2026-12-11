@@ -7,7 +7,7 @@ test('english and russian copy has no Georgian letters', async ({ page }) => {
   const hits = georgianInEnRu().map((hit) => `${hit.lang} ${hit.path}: ${hit.value}`);
   expect(hits, hits.join('\n')).toEqual([]);
 
-  for (const lang of ['en', 'ru']) {
+  for (const lang of ['en', 'ru', 'he', 'ar']) {
     await page.goto(`/?view=3d&lang=${lang}`);
     await page.waitForFunction(() => window.__sakeni);
     await page.locator('#labels .poi.school .poi-name').first().waitFor({ state: 'attached' });

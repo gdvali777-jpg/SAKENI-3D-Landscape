@@ -506,9 +506,13 @@ const TABLES = {
   "← Types": "→ الأنواع"
 },
 };
+// In right-to-left text a range like 8–35 would show as 35–8, so each range is kept left to right.
+const keepRangesLtr = (s) => s.replace(/([\w{}.,]*[\d}])–([\d{][\w{}.,]*)/g, '\u2066$1–$2\u2069');
 export function tr(lang, en) {
   const table = TABLES[lang];
-  return table && typeof en === 'string' && Object.prototype.hasOwnProperty.call(table, en) ? table[en] : en;
+  if (!table || typeof en !== 'string') return en;
+  const out = Object.prototype.hasOwnProperty.call(table, en) ? table[en] : en;
+  return keepRangesLtr(out);
 }
 // Same shape as `en`, with every string run through tr().
 export function fromEnglish(lang, node) {

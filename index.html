@@ -15,8 +15,8 @@
   <link rel="canonical" href="https://sakeni.biograpi.ge/" />
   <meta property="og:url" content="https://sakeni.biograpi.ge/" />
   <meta property="og:image" content="https://sakeni.biograpi.ge/renders/hero.webp" />
-  <meta property="og:image:width" content="1920" />
-  <meta property="og:image:height" content="1079" />
+  <meta property="og:image:width" content="2000" />
+  <meta property="og:image:height" content="3024" />
   <meta property="og:image:alt" content="საკენი" />
   <meta name="twitter:card" content="summary_large_image" />
   <title>საკენი · Sakeni by Biograpi — 3D</title>
@@ -30,11 +30,6 @@
           document.documentElement.classList.add('overview-shut');
       } catch (e) {}
       var q = location.search;
-      // Landing: the 3D view of the tower with the floor list (view=block). A link that names its own view keeps it.
-      if (!/(?:^|[?&])(?:view|mode|apt|tower|floor|block|filters|bg|webgl|quality|light)=/.test(q)) {
-        q = '?view=block&tower=SK&block=SK' + (q ? '&' + q.slice(1) : '');
-        try { history.replaceState(history.state, '', location.pathname + q + location.hash); } catch (e) {}
-      }
       var en = /(?:^|[?&])lang=en(?:&|$)/.test(q);
       var ru = /(?:^|[?&])lang=ru(?:&|$)/.test(q);
       if (!en && !ru && !/(?:^|[?&])lang=ka(?:&|$)/.test(q)) {
@@ -115,8 +110,8 @@
       var img = document.getElementById('render-img');
       view.hidden = false;
       img.src = './renders/hero.webp';
-      img.width = 1920;
-      img.height = 1079;
+      img.width = 2000;
+      img.height = 3024;
       img.alt = 'Sakeni';
       view.style.background = 'url("' + img.src + '") center / contain no-repeat #9a887c';
       var blur = document.getElementById('render-blur');

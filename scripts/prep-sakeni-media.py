@@ -61,11 +61,11 @@ def renders():
     out = PUB / 'renders'
     ext = SRC / 'Exterior'
     sizes = {}
-    # Hero: the aerial photomontage over Vazha-Pshavela Ave (2025.08.04, montage 1), chosen by Gaga.
-    im = Image.open(ext / '2025.08.04_Sakeni_Renders' / 'montage_1_final_v2.png')
-    sizes['hero'] = webp(im, out / 'hero.webp', 1920, 1920, 84)
-    webp(im, out / 'hero-1280.webp', 1280, 1280, 80)
-    webp(im, out / 'hero-thumb.webp', 400, 400, 70)
+    # Hero: render.ge 01, the frontal street view of the whole tower (May 2024), 3306 x 4998 source.
+    im = Image.open(ext / '2024.05.15_Renders by render.ge' / '01.jpg')
+    sizes['hero'] = webp(im, out / 'hero.webp', 2000, 3024, 80)
+    webp(im, out / 'hero-1280.webp', 1280, 1935, 78)
+    webp(im, out / 'hero-thumb.webp', 320, 484, 70)
     shots = (
         ('ext-01', ext / '2024.05.15_Renders by render.ge' / '03.jpg'),
         ('ext-02', ext / '2024.05.15_Renders by render.ge' / '02.jpg'),

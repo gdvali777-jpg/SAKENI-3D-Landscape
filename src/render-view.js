@@ -1,8 +1,10 @@
 // Frame-sequence spinner. Frames and polygons come from public/data/render-frames.json.
 // Floor bands are clipped out of each block silhouette so a later mask pass can replace them.
 
-import { floorBandFill, floorIsGreen, floorShareFill, floorFreeShare } from './floor-match.js';
+import { floorBandFill, floorFreeShare } from './floor-match.js';
 import { PROJECT } from './project.config.js';
+// Render floor bands are clear until hovered (style.css paints the floor under the pointer).
+const FLOOR_BAND_NEUTRAL = 'transparent';
 
 const BASE = import.meta.env.BASE_URL;
 const GREEN = '#8A9B48';
@@ -177,6 +179,7 @@ export async function createRenderView(opts) {
   const fade = document.querySelector('#render-fade');
   let index = 0;
   let selected = null;
+  let hot = null; // "block|floor" under the pointer or last tapped, kept across redraws
   let zoom = null;
   let viewZoom = 1;
   let panX = 0;
@@ -497,9 +500,12 @@ export async function createRenderView(opts) {
   }
 
   function bandFill(block, floor) {
-    // Green when the floor still has a free apartment. Anything else — sold,
-    // reserved, queue, or not for sale — is red, because nothing on it is free.
+    // null only for a block without inventory (no floor bands there); the colour itself is neutral.
     return floorBandFill(opts.apartments(), block, floor);
+  }
+  // "5 თავისუფალი" / "0 თავისუფალი": free apartments left on the floor, whatever the filters.
+  function floorFreeLabel(block, floor) {
+    return `${floorFreeShare(opts.apartments(), block, floor).free} ${opts.t('avail')}`;
   }
 
   function chipText(rawId, compact) {
@@ -539,8 +545,8 @@ export async function createRenderView(opts) {
     }
     const legend = document.querySelector('#floor-legend');
     if (legend) {
-      const on = !!(selected && opts.block(selected)?.has_data);
-      legend.hidden = !on;
+      // Floors are no longer coloured by status, so the green / red key stays hidden.
+      legend.hidden = true;
       const green = legend.querySelector('[data-lg]');
       const red = legend.querySelector('[data-lr]');
       if (green) green.textContent = opts.t('floorLegendGreen');
@@ -616,15 +622,11 @@ export async function createRenderView(opts) {
         const roof = edges ? null : roofPoly(poly, fit);
         const slices = edges ? edgeBands(edges, cfg.floorMin, maxOf(id), frame.floorK ?? 0.32) : roof ? belowRoof(floorEdges(poly, cfg.floorMin, maxOf(id), frame.floorK ?? 0.32), roof) : floorEdges(poly, cfg.floorMin, maxOf(id), frame.floorK ?? 0.32);
         for (const band of slices) {
-          const fill0 = bandFill(id, band.floor);
-          if (!fill0) continue;
-          const free = floorIsGreen(opts.apartments(), id, band.floor);
-          const tone = free ? 'is-free' : 'is-sold';
-          const cnt = floorFreeShare(opts.apartments(), id, band.floor);
-          const label = `${opts.towerName(id)} ${opts.t('floor')} ${band.floor}, ${opts.t(free ? 'floorLegendGreen' : 'floorSold')} ${cnt.free}/${cnt.total}`;
-          const share = floorShareFill(opts.apartments(), id, band.floor);
-          if (share.def) defs.push(share.def);
-          const fill = share.fill || fill0;
+          // One neutral tone for every floor (no red / green). The hover tip and the label say how many are free.
+          if (!bandFill(id, band.floor)) continue;
+          const tone = hot === `${id}|${band.floor}` ? 'is-neutral is-hot' : 'is-neutral';
+          const label = `${opts.towerName(id)} ${opts.t('floor')} ${band.floor}, ${floorFreeLabel(id, band.floor)}`;
+          const fill = FLOOR_BAND_NEUTRAL;
           const grown = expandBand(band.poly, fit)?.map(([x, y]) => [x, roof ? Math.max(y, roof.yCut) : y]);
           if (!grown) {
             parts.push(`<polygon class="floor-band ${tone}" data-block="${id}" data-floor="${band.floor}" points="${pts(band.poly)}" fill="${fill}" tabindex="-1" role="button" aria-label="${label}"/>`);
@@ -683,23 +685,28 @@ export async function createRenderView(opts) {
     if (soon && selected && !opts.block(selected)?.has_data) opts.onSoon(selected);
   }
 
+  // The floor under the pointer (or the last tap) is painted; touch has no lasting hover.
+  function markHot(el) {
+    svg.querySelectorAll('.is-hot').forEach((h) => h.classList.remove('is-hot'));
+    hot = el?.dataset?.floor ? `${el.dataset.block}|${el.dataset.floor}` : null;
+    if (!hot) return;
+    const paint = svg.querySelector(`.floor-paint[data-block="${el.dataset.block}"][data-floor="${el.dataset.floor}"]`) || el;
+    paint.classList.add('is-hot');
+  }
   function hoverTip(el, ev) {
+    markHot(el);
     if (!el) { tip.hidden = true; return; }
     const id = el.dataset.block;
     const floor = el.dataset.floor;
     tip.hidden = false;
     if (el.dataset.roof) tip.textContent = opts.t('roofTypes');
-    else if (floor) {
-      const n = opts.floorCount(id, +floor);
-      const statuses = opts.filters().statuses;
-      const freeView = !statuses.size || (statuses.size === 1 && statuses.has('available'));
-      tip.textContent = freeView && n === 0
-        ? `${opts.t('floor')} ${floor} · ${opts.t('floorSold')}`
-        : `${opts.t('floor')} ${floor} · ${opts.floorCountLabel(n)}`;
-    } else tip.textContent = chipText(id);
+    else if (floor) tip.textContent = `${opts.t('floor')} ${floor} · ${floorFreeLabel(id, +floor)}`;
+    else tip.textContent = chipText(id);
     const box = root.getBoundingClientRect();
     const x = Math.min(box.width - 160, Math.max(8, (ev?.clientX || 0) - box.left + 12));
-    const y = Math.min(box.height - 48, Math.max(8, (ev?.clientY || 0) - box.top + 12));
+    // A finger covers the point it taps, so on touch the tip goes above it.
+    const dy = ev?.pointerType === 'touch' ? -52 : 12;
+    const y = Math.min(box.height - 48, Math.max(8, (ev?.clientY || 0) - box.top + dy));
     tip.style.left = `${x}px`;
     tip.style.top = `${y}px`;
   }
@@ -708,7 +715,7 @@ export async function createRenderView(opts) {
     const el = e.target.closest?.('.tower-roof') || floorAtPoint(e.clientX, e.clientY) || e.target.closest?.('[data-block]');
     hoverTip(el, e);
   });
-  svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+  svg.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { tip.hidden = true; markHot(null); } });
   function insidePoly(el, x, y) {
     if (!el.isPointInFill || !el.ownerSVGElement) return false;
     const p = el.ownerSVGElement.createSVGPoint();

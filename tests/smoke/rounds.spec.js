@@ -1222,3 +1222,30 @@ test('a missing chunk reloads once, then explains', async ({ page }, info) => {
     expect(wide).toBeLessThanOrEqual(0);
   }
 });
+
+test('render: floors are clear until hovered and the hover tip says how many are free', async ({ page }, info) => {
+  test.skip(phone(info), 'desktop hover');
+  const fs = await import('node:fs');
+  const raw = JSON.parse(fs.readFileSync(new URL('../../public/data/apartments.json', import.meta.url), 'utf8'));
+  const apts = Array.isArray(raw) ? raw : raw.apartments;
+  const block = apts[0].block;
+  const onFloor = (f) => apts.filter((a) => a.block === block && Number(a.floor) === f);
+  const freeOn = (f) => onFloor(f).filter((a) => a.status === 'available').length;
+  await openRenderBlock(page, block);
+  const fills = await page.$$eval('#render-svg .is-neutral', (els) => [...new Set(els.map((e) => e.getAttribute('fill')))]);
+  expect(fills).toEqual(['transparent']);
+  await expect(page.locator('#render-svg .is-free, #render-svg .is-sold')).toHaveCount(0);
+  await expect(page.locator('#floor-legend')).toBeHidden();
+  const shown = await page.$$eval(`#render-svg .is-neutral[data-block="${block}"]`, (els) => [...new Set(els.map((e) => Number(e.dataset.floor)))]);
+  const empty = shown.find((f) => onFloor(f).length && freeOn(f) === 0);
+  for (const floor of [14, empty].filter((f) => f != null)) {
+    const pt = await page.locator(`#render-svg .floor-paint.is-neutral[data-block="${block}"][data-floor="${floor}"], #render-svg .floor-band.is-neutral[data-block="${block}"][data-floor="${floor}"]`).first().evaluate((el) => {
+      const ctm = el.getScreenCTM();
+      const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
+      return { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length };
+    });
+    await page.mouse.move(pt.x, pt.y);
+    await expect(page.locator('#render-tip')).toHaveText(`სართული ${floor} · ${freeOn(floor)} თავისუფალი`);
+    await expect(page.locator(`#render-svg .is-hot[data-floor="${floor}"]`)).toHaveCount(1);
+  }
+});

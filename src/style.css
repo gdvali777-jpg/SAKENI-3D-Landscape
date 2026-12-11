@@ -539,6 +539,12 @@ dialog::backdrop { background: rgba(26, 17, 32, .5); }
 #render-svg .floor-row .floor-band, #render-svg .floor-row .floor-band:hover { fill: transparent; stroke: none; filter: none; }
 #render-svg .floor-paint.is-free, #render-svg .floor-band.is-free { stroke: rgba(255, 255, 255, 0.72); }
 #render-svg .floor-paint.is-sold, #render-svg .floor-band.is-sold { stroke: rgba(255, 255, 255, 0.72); }
+/* Floors carry no status colour and no grid: they stay clear until the pointer is on one,
+   then that floor takes the project's own tone (--primary). */
+#render-svg .floor-paint.is-neutral, #render-svg .floor-band.is-neutral { fill: transparent; stroke: none; }
+#render-svg .is-neutral.is-hot, #render-svg .floor-row:hover .floor-paint.is-neutral, #render-svg .floor-paint.is-neutral:hover, #render-svg .floor-paint.is-neutral:focus-visible, #render-svg .floor-band.is-neutral:hover { fill: color-mix(in srgb, var(--primary) 62%, transparent); stroke: none; filter: none; }
+#render-svg .tower-roof { fill: transparent; stroke: none; }
+#render-svg .tower-roof:hover, #render-svg .tower-roof:focus-visible { fill: color-mix(in srgb, var(--primary) 45%, transparent); stroke: none; }
 #render-svg .floor-band:hover, #render-svg .floor-band:focus-visible,
 #render-svg .floor-row:hover .floor-paint, #render-svg .floor-paint:focus-visible { stroke: var(--secondary); stroke-width: 2; filter: brightness(1.15); outline: none; }
 .floor-legend { position: absolute; z-index: 4; top: calc(var(--top-stage) + 8px); right: calc(var(--rail-right) + 8px); display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 7px 10px; border-radius: 10px; background: rgba(26, 17, 32, 0.62); color: var(--cream); font-size: 12px; line-height: 1.25; font-weight: 600; pointer-events: none; max-width: min(250px, 72vw); }

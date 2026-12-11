@@ -77,6 +77,12 @@ export const LEAD = {
 // Placeholder mapping from Bitrix24 fields → demo schema. Field names MUST be confirmed
 // against the real Bitrix setup (smart-process / catalog / deal fields).
 const BITRIX_STATUS = { AVAILABLE: 'available', FREE: 'available', 'თავისუფალი': 'available', RESERVED: 'reserved', 'დაჯავშნილი': 'reserved', SOLD: 'sold', 'გაყიდული': 'sold', NFS: 'nfs', QUEUE: 'queue' };
+
+// The catalogue has five statuses; the site shows three. "Not for sale" is counted as sold and
+// "reservation queue" as reserved, so neither appears in the filter, the legend or a count.
+export const STATUS_FOLD = { nfs: 'sold', queue: 'reserved' };
+export const foldStatus = (s) => STATUS_FOLD[s] || s;
+
 export function mapBitrixItem(item) {
   return {
     id: item.UF_APARTMENT_CODE ?? item.id,                       // e.g. "B3-12-05" (to confirm)
@@ -90,7 +96,7 @@ export async function loadApartments(base = import.meta.env.BASE_URL) {
   const res = await fetch(`${base}data/apartments.json`, { cache: "no-cache" });
   const doc = await res.json();
   const types = new Map(doc.types.map((t) => [t.key, t]));
-  doc.apartments.forEach((a) => { a.type = types.get(a.type_key); a.area = a.area_m2 ?? a.type.area_m2; a.facing = 'orientation' in a ? a.orientation : a.type.orientation; a.slotR = a.slot ?? a.type.slot; if (!a.outline && a.type?.outline) a.outline = a.type.outline; });
+  doc.apartments.forEach((a) => { a.status = foldStatus(a.status); a.type = types.get(a.type_key); a.area = a.area_m2 ?? a.type.area_m2; a.facing = 'orientation' in a ? a.orientation : a.type.orientation; a.slotR = a.slot ?? a.type.slot; if (!a.outline && a.type?.outline) a.outline = a.type.outline; });
   const override = new URLSearchParams(location.search).get('inventory');
   if (INVENTORY.mode === 'api' || override) {
     try { await applyLive(doc, override || INVENTORY.url); } catch (e) { console.warn('[sakeni] live inventory unavailable, using sample data', e); }
@@ -105,7 +111,7 @@ export async function applyLive(doc, url) {
   const byId = new Map(doc.apartments.map((a) => [a.id, a]));
   for (const r of rows) {
     const a = byId.get(r.id); if (!a) continue;
-    a.status = r.status; a.sample = false; a.source = 'live';
+    a.status = foldStatus(r.status); a.sample = false; a.source = 'live';
     if (r.status === 'available' || r.status === 'queue') a.price_usd = r.price_usd;
     else { delete a.price_usd; delete a.price_per_m2_usd; }
   }

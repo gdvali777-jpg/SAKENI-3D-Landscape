@@ -300,7 +300,7 @@ applyIntroCollapsed(introCollapsedDefault(), false);
 
 // ---------- helpers ----------
 const kindLabel = (k) => t(k);
-const STATUSES = ['available', 'reserved', 'queue', 'sold', 'nfs'];
+const STATUSES = ['available', 'reserved', 'sold'];
 const statusLabel = (s) => ({ available: t('avail'), reserved: t('reserved'), sold: t('sold'), nfs: t('nfs'), queue: t('queue') }[s] || s);
 const statusColorHex = { available: 0x2f7d4a, reserved: 0xe2a54b, queue: 0x4f6fa8, sold: 0xb5524a, nfs: 0x9a9a9a };
 // A dollar amount is shown only for available apartments and for waitlist rows that have a price.
@@ -1332,7 +1332,7 @@ function renderFilters() {
   document.querySelectorAll('body > .block-drop-menu, body > .block-drop-backdrop').forEach((n) => n.remove());
   const el = $('#filters'); const f = state.filters;
   const scroll = el.scrollTop;
-  const group = (a) => (a.status === 'available' ? 0 : a.status === 'queue' ? 1 : a.status === 'reserved' ? 2 : a.status === 'sold' ? 3 : 4);
+  const group = (a) => (a.status === 'available' ? 0 : a.status === 'reserved' ? 1 : a.status === 'sold' ? 2 : 3);
   const priceKey = (a) => (showsPrice(a) ? Number(a.price_usd) : Number.POSITIVE_INFINITY);
   const res = state.doc.apartments.filter((a) => matches(a)).sort((x, y) => group(x) - group(y) || priceKey(x) - priceKey(y) || x.block.localeCompare(y.block) || x.floor - y.floor);
   const rangeOn = ['areaMin', 'areaMax', 'floorMin', 'floorMax', 'priceMin', 'priceMax'].some((k) => f[k] !== '');

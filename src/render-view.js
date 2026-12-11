@@ -587,7 +587,7 @@ export async function createRenderView(opts) {
     if (!form) return;
     const f = opts.filters();
     const kinds = ['studio', '1br', '2br', '3br'];
-    const sts = ['available', 'reserved', 'queue', 'sold', 'nfs'];
+    const sts = ['available', 'reserved', 'sold'];
     form.innerHTML = `
       <div class="rf-head"><strong>${opts.t('quickFilter')}</strong><button type="button" class="x" data-rf-close aria-label="${opts.t('close')}" title="${opts.t('close')}">×</button></div>
       <fieldset><legend>${opts.t('rooms')}</legend><div class="seg">${kinds.map((k) => `<label><input type="checkbox" name="kind" value="${k}" ${f.kinds.has(k) ? 'checked' : ''}/><span>${opts.t(k)}</span></label>`).join('')}</div></fieldset>

@@ -34,7 +34,7 @@ test('language switch', async ({ page }) => {
   await open3d(page);
   await expect(page.locator('#lang')).toHaveText('KA');
   await page.locator('#lang').click();
-  await expect(page.locator('#lang-menu button')).toHaveText(['ქართული', 'English', 'Русский']);
+  await expect(page.locator('#lang-menu button')).toHaveText(['ქართული', 'English', 'Русский', 'עברית', 'العربية']);
   await page.locator('#lang-menu [data-lang="en"]').click();
   await expect(page.locator('#lang-menu')).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

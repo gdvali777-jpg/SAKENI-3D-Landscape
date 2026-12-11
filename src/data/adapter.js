@@ -143,3 +143,7 @@ export async function submitLead(payload) {
     return { ok: false, stub: false, reason: 'network' };
   }
 }
+
+// The sales team reads Georgian, English and Russian, so Hebrew and Arabic visitors write in English.
+WA_COPY.he = WA_COPY.en;
+WA_COPY.ar = WA_COPY.en;

@@ -13,7 +13,7 @@ test('the language chip opens a menu with Georgian, English and Russian', async 
   await page.locator('#lang').click();
   const menu = page.locator('#lang-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('button')).toHaveText(['ქართული', 'English', 'Русский']);
+  await expect(menu.locator('button')).toHaveText(['ქართული', 'English', 'Русский', 'עברית', 'العربية']);
   const box = await menu.boundingBox();
   const vp = page.viewportSize();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -49,5 +49,39 @@ test.describe('a browser set to Russian', () => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
     await expect(page.locator('[data-i18n="explore"]').first()).toHaveText('Выбрать квартиру');
+  });
+});
+
+test('Hebrew and Arabic read right to left', async ({ page }) => {
+  await open(page, 'view=3d&lang=he');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#lang')).toHaveText('HE');
+  await expect(page.locator('#start')).toHaveText('מצאו דירה');
+  await page.locator('#lang').click();
+  await page.locator('#lang-menu [data-lang="ar"]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#start')).toHaveText('ابحث عن شقة');
+  await page.locator('#lang').click();
+  await page.locator('#lang-menu [data-lang="ka"]').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+});
+
+test.describe('a browser set to Hebrew', () => {
+  test.use({ locale: 'he-IL' });
+  test('opens in Hebrew', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  });
+});
+
+test.describe('a browser set to Arabic', () => {
+  test.use({ locale: 'ar' });
+  test('opens in Arabic', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('#start')).toHaveText('ابحث عن شقة');
   });
 });

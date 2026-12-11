@@ -30,21 +30,19 @@
           document.documentElement.classList.add('overview-shut');
       } catch (e) {}
       var q = location.search;
-      var en = /(?:^|[?&])lang=en(?:&|$)/.test(q);
-      var ru = /(?:^|[?&])lang=ru(?:&|$)/.test(q);
-      if (!en && !ru && !/(?:^|[?&])lang=ka(?:&|$)/.test(q)) {
+      var bl = (q.match(/(?:^|[?&])lang=(ka|en|ru|he|ar)(?:&|$)/) || [])[1];
+      if (!bl) {
         try {
           var saved = localStorage.getItem('sakeni-lang');
-          en = saved === 'en';
-          ru = saved === 'ru';
-          if (saved !== 'ka' && saved !== 'en' && saved !== 'ru') {
+          if (saved === 'ka' || saved === 'en' || saved === 'ru' || saved === 'he' || saved === 'ar') bl = saved;
+          else {
             var nl = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-            ru = /^ru\b/i.test(nl);
+            bl = /^ru\b/i.test(nl) ? 'ru' : /^(he|iw)\b/i.test(nl) ? 'he' : /^ar\b/i.test(nl) ? 'ar' : '';
           }
-        } catch (e) { en = false; ru = false; }
+        } catch (e) { bl = ''; }
       }
-      if (en) document.documentElement.lang = 'en';
-      else if (ru) document.documentElement.lang = 'ru';
+      if (bl && bl !== 'ka') document.documentElement.lang = bl;
+      if (bl === 'he' || bl === 'ar') document.documentElement.dir = 'rtl';
       var explicitRender = /(?:^|[?&])(?:view=render|mode=render)(?:&|$)/.test(q);
       var deep3d = /(?:^|[?&])view=3d(?:&|$)/.test(q)
         || /(?:^|[?&])(?:apt|tower|floor)=[^&]/.test(q)
@@ -151,7 +149,7 @@
           if (viewToggle) viewToggle.classList.remove('to-3d');
           if (viewLabel) {
             var htmlLang = document.documentElement.lang;
-            viewLabel.textContent = htmlLang === 'en' ? 'Render' : htmlLang === 'ru' ? 'Рендер' : 'რენდერი';
+            viewLabel.textContent = htmlLang === 'en' ? 'Render' : htmlLang === 'ru' ? 'Рендер' : htmlLang === 'he' ? 'הדמיה' : htmlLang === 'ar' ? 'تصميم' : 'რენდერი';
           }
         }
       </script>
@@ -234,6 +232,48 @@
       Object.keys(ruText).forEach(function (key) {
         document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
           el.textContent = ruText[key];
+        });
+      });
+    }
+  </script>
+  <script>
+    if (document.documentElement.lang === 'he') {
+      var heText = {
+        title: "Sakeni",
+        titleSub: "סבורטלו",
+        explore: "מצאו דירה",
+        tour: "תצוגת 360°",
+        address: "Vazha-Pshavela Ave. N25, Saburtalo, Tbilisi",
+        statTowers: "דירות",
+        statFloors: "קומות מגורים",
+        statMall: "דירות בקומה",
+        statGreen: "מ' גובה תקרה",
+        aboutRenders: "על הפרויקט והדמיות"
+      };
+      Object.keys(heText).forEach(function (key) {
+        document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
+          el.textContent = heText[key];
+        });
+      });
+    }
+  </script>
+  <script>
+    if (document.documentElement.lang === 'ar') {
+      var arText = {
+        title: "Sakeni",
+        titleSub: "سابورتالو",
+        explore: "ابحث عن شقة",
+        tour: "عرض 360°",
+        address: "Vazha-Pshavela Ave. N25, Saburtalo, Tbilisi",
+        statTowers: "الشقق",
+        statFloors: "طوابق سكنية",
+        statMall: "شقق في الطابق",
+        statGreen: "م ارتفاع السقف",
+        aboutRenders: "عن المشروع والتصاميم"
+      };
+      Object.keys(arText).forEach(function (key) {
+        document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
+          el.textContent = arText[key];
         });
       });
     }

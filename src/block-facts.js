@@ -1,10 +1,11 @@
+import { tr } from './i18n-rtl.js';
 import { PROJECT } from './project.config.js';
 
 // Sakeni info card (Info Card / საკენი_ინფოქარდი.docx). Numbers are copied from it, not calculated,
 // except the residential floors, apartment count and mix, which follow the biograpi.ge catalogue (floors 8–35, 386).
 // Location and amenities come first. Parking and the penthouses are not shown on this site.
 // Offices and commercial space are labels only.
-const L = (ka, en, ru) => ({ ka, en, ru });
+const L = (ka, en, ru) => ({ ka, en, ru, he: tr('he', en), ar: tr('ar', en) });
 const S = (text) => L(text, text, text);
 const row = (label, lines) => ({ label, lines });
 const group = (title, rows) => ({ title, rows });

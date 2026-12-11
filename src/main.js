@@ -24,7 +24,7 @@ const typeCode = (ty) => ty.code;
 const srcBadge = (a) => (a.sample ? `<span class="sample-badge">${t('sample')}</span>` : '');
 const orientLabel = (o) => (STRINGS[getLang()].dirs || {})[o] || o;
 // Whole dollars as before; a price with cents always shows two decimals ($138,720.50, not $138,720.5).
-const fmtUsd = (n) => (n == null ? '—' : '$' + (Number.isInteger(+n) ? fmtNum(+n) : (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+const fmtUsd = (n) => (n == null ? '—' : '$' + fmtNum(Math.round(+n))); // whole dollars, as on Chantan
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CHUNK_KEY = PROJECT.storage.chunk;
 let chunkReloading = false;
@@ -1477,7 +1477,8 @@ let leadSubmitSent = false;
 // One Bitrix CRM form per site language. A language without its own form uses the Georgian one.
 const BITRIX_FORMS = { ka: { id: 8, key: 'mzzt03' }, en: { id: 9, key: 'o69fq0' } };
 let bitrixFormAttr = '';
-function bitrixFormFor(lang) { return BITRIX_FORMS[lang] || BITRIX_FORMS.ka; }
+// No Russian form exists in Bitrix yet, so Russian visitors get the English one rather than the Georgian.
+function bitrixFormFor(lang) { return BITRIX_FORMS[lang] || (lang === 'ru' ? BITRIX_FORMS.en : BITRIX_FORMS.ka); }
 function apartmentComment(a) {
   return `${towerName(a.block)} · ${t('floor')} ${a.floor} · ${t('apartment')} ${a.number} · 3D Tour`;
 }

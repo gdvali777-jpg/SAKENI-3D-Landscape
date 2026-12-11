@@ -997,3 +997,9 @@ html.overview-shut #project-panel { display: inline-flex; padding: 0 14px; font-
 }
 /* An open infrastructure pill is dark, like the open block menu (it was cream text on cream). */
 .layers #places-btn[aria-expanded="true"], #app.is-render #places-btn[aria-expanded="true"] { background: var(--navy); color: var(--cream); border-color: var(--navy); }
+
+/* Site fixes 2026-12-11: on phones the map rail (360°, zoom) peeked out under the open apartment
+   card. The card has its own 360° tab, so the rail stays hidden while the card is open. */
+@media (max-width: 768px) {
+  #app:has(#apt-card:not([hidden])) .tools { display: none !important; }
+}

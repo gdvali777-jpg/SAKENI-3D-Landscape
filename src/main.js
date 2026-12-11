@@ -158,7 +158,7 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', `${el.textContent.trim()} ${t(el.dataset.i18nAria)}`); el.title = t(el.dataset.i18nAria); });
   $('#lang').textContent = getLang().toUpperCase();
   const brand = document.querySelector('a.brand');
-  if (brand) brand.href = `https://biograpi.ge/${getLang()}/sakeni`;
+  if (brand) brand.href = `https://biograpi.ge/${RTL_LANGS.includes(getLang()) ? 'en' : getLang()}/sakeni`;
   $('#lang').setAttribute('aria-label', `${t('langMenu')}: ${LANG_NAMES[getLang()]}`);
   $('#about-open')?.setAttribute('aria-label', t('about'));
   $('#hint-ok')?.setAttribute('aria-label', t('close'));

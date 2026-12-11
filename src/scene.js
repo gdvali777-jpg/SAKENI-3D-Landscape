@@ -1277,7 +1277,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
         const keep = hot || it.el.classList.contains('bus');
         if (!o.vis && !keep) { hideLabel(it); it.el.style.width = ''; continue; }
         const chars = Number(it.el.dataset.len) || 8;
-        const fullW = Math.min(w > 800 ? 360 : 300, Math.ceil(150 + chars * (document.documentElement.lang === 'ka' ? 8.4 : 6.8)));
+        const fullW = Math.min(w > 800 ? 360 : 300, Math.ceil(150 + chars * (document.documentElement.lang === 'ka' ? 8.4 : document.documentElement.lang === 'ru' ? 7.4 : 6.8)));
         let found = seek(o, fullW);
         let compact = false;
         if (!found) { found = seek(o, 108); compact = true; }
@@ -1422,7 +1422,7 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
           o.sy = Math.min(h - 36, Math.max(96, h * 0.38));
         }
         const chars = it.el.querySelector('.tour-name')?.textContent.length || 12;
-        const fullW = Math.min(w > 800 ? 220 : 176, Math.max(128, chars * (document.documentElement.lang === 'ka' ? 8.6 : 7) + 40));
+        const fullW = Math.min(w > 800 ? 220 : 176, Math.max(128, chars * (document.documentElement.lang === 'ka' ? 8.6 : document.documentElement.lang === 'ru' ? 7.6 : 7) + 40));
         let found = off ? null : seek(o, fullW, 44, false);
         let compact = false;
         if (!found) { found = seek(o, 44, 44, true); compact = true; }

@@ -1,5 +1,5 @@
 import './style.css';
-import { t, getLang, setLang, STRINGS } from './i18n.js';
+import { t, getLang, setLang, STRINGS, LANGS, LANG_NAMES } from './i18n.js';
 import { loadApartments, CONTACT, whatsappHref } from './data/adapter.js';
 import { track } from './analytics.js';
 import { mountBlockMenu } from './block-menu.js';
@@ -154,10 +154,10 @@ function applyI18n() {
   publishCommit();
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', `${el.textContent.trim()} ${t(el.dataset.i18nAria)}`); el.title = t(el.dataset.i18nAria); });
-  $('#lang').textContent = t('lang');
+  $('#lang').textContent = getLang().toUpperCase();
   const brand = document.querySelector('a.brand');
   if (brand) brand.href = `https://biograpi.ge/${getLang()}/sakeni`;
-  $('#lang').setAttribute('aria-label', getLang() === 'ka' ? t('langToEn') : t('langToKa'));
+  $('#lang').setAttribute('aria-label', `${t('langMenu')}: ${LANG_NAMES[getLang()]}`);
   $('#about-open')?.setAttribute('aria-label', t('about'));
   $('#hint-ok')?.setAttribute('aria-label', t('close'));
   $('#viewport')?.setAttribute('aria-label', t('viewportAria'));
@@ -255,7 +255,60 @@ function paintViewToggle() {
   toggle.setAttribute('aria-label', text);
   toggle.setAttribute('aria-pressed', String(to3d));
 }
-$('#lang').addEventListener('click', () => { setLang(getLang() === 'ka' ? 'en' : 'ka'); applyI18n(); syncHistory(); track('language', { lang: getLang() }); });
+// Language menu: KA / EN / RU. The chip shows the current language; the menu lists all three.
+const langMenu = document.createElement('div');
+langMenu.id = 'lang-menu';
+langMenu.className = 'lang-menu';
+langMenu.hidden = true;
+langMenu.setAttribute('role', 'menu');
+for (const code of LANGS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.lang = code;
+  b.lang = code;
+  b.setAttribute('role', 'menuitemradio');
+  b.textContent = LANG_NAMES[code];
+  langMenu.append(b);
+}
+document.body.append(langMenu);
+function placeLangMenu() {
+  const r = $('#lang').getBoundingClientRect();
+  langMenu.style.top = `${Math.round(r.bottom + 6)}px`;
+  langMenu.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
+}
+function showLangMenu(open) {
+  langMenu.hidden = !open;
+  $('#lang').setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  placeLangMenu();
+  langMenu.setAttribute('aria-label', t('langMenu'));
+  langMenu.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lang === getLang())));
+  langMenu.querySelector(`[data-lang="${getLang()}"]`)?.focus();
+}
+$('#lang').setAttribute('aria-haspopup', 'menu');
+$('#lang').setAttribute('aria-expanded', 'false');
+$('#lang').addEventListener('click', (e) => { e.stopPropagation(); showLangMenu(langMenu.hidden); });
+langMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-lang]');
+  if (!b) return;
+  e.stopPropagation();
+  showLangMenu(false);
+  $('#lang').focus();
+  if (b.dataset.lang === getLang()) return;
+  setLang(b.dataset.lang); applyI18n(); syncHistory(); track('language', { lang: getLang() });
+});
+document.addEventListener('click', (e) => { if (!langMenu.hidden && !langMenu.contains(e.target)) showLangMenu(false); });
+document.addEventListener('keydown', (e) => {
+  if (langMenu.hidden) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); showLangMenu(false); $('#lang').focus(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = [...langMenu.querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  }
+}, true);
+window.addEventListener('resize', () => { if (!langMenu.hidden) placeLangMenu(); });
 const INTRO_KEY = 'sakeni-intro';
 function introCollapsedDefault() {
   const saved = sessionStorage.getItem(INTRO_KEY);

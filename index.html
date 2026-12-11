@@ -37,6 +37,10 @@
           var saved = localStorage.getItem('sakeni-lang');
           en = saved === 'en';
           ru = saved === 'ru';
+          if (saved !== 'ka' && saved !== 'en' && saved !== 'ru') {
+            var nl = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+            ru = /^ru\b/i.test(nl);
+          }
         } catch (e) { en = false; ru = false; }
       }
       if (en) document.documentElement.lang = 'en';
@@ -209,6 +213,27 @@
       Object.keys(enText).forEach(function (key) {
         document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
           el.textContent = enText[key];
+        });
+      });
+    }
+  </script>
+  <script>
+    if (document.documentElement.lang === 'ru') {
+      var ruText = {
+        title: "Сакени",
+        titleSub: "Сабуртало",
+        explore: "Выбрать квартиру",
+        tour: "Вид 360°",
+        address: "пр. Важа-Пшавела N25, Сабуртало, Тбилиси",
+        statTowers: "квартир",
+        statFloors: "жилых этажей",
+        statMall: "квартир на этаже",
+        statGreen: "м высота потолков",
+        aboutRenders: "О проекте и рендеры"
+      };
+      Object.keys(ruText).forEach(function (key) {
+        document.querySelectorAll('[data-i18n="' + key + '"]').forEach(function (el) {
+          el.textContent = ruText[key];
         });
       });
     }

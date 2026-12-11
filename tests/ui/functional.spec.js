@@ -32,9 +32,37 @@ test('filters sheet opens and closes', async ({ page }) => {
 
 test('language switch', async ({ page }) => {
   await open3d(page);
+  await expect(page.locator('#lang')).toHaveText('KA');
   await page.locator('#lang').click();
+  await expect(page.locator('#lang-menu button')).toHaveText(['ქართული', 'English', 'Русский']);
+  await page.locator('#lang-menu [data-lang="en"]').click();
+  await expect(page.locator('#lang-menu')).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#start')).toHaveText('Find an apartment');
+  await page.locator('#lang').click();
+  await page.locator('#lang-menu [data-lang="ru"]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('#lang')).toHaveText('RU');
+  await expect(page.locator('#start')).toHaveText('Выбрать квартиру');
+  expect(new URL(page.url()).searchParams.get('lang')).toBe('ru');
+  await page.locator('#lang').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#lang-menu')).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+});
+
+test.describe('a browser set to Russian', () => {
+  test.use({ locale: 'ru-RU' });
+  test('opens in Russian on the first visit, and a saved choice wins after that', async ({ page }) => {
+    await open3d(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    await expect(page.locator('#start')).toHaveText('Выбрать квартиру');
+    await page.locator('#lang').click();
+    await page.locator('#lang-menu [data-lang="ka"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ka');
+    await open3d(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ka');
+  });
 });
 
 test('blocks menu and places panel open', async ({ page }) => {
@@ -75,6 +103,7 @@ test('360° button is named "360° ხედი" / "360° View"', async ({ page 
   await open3d(page);
   await expect(page.locator('#intro-tour')).toHaveText('360° ხედი');
   await page.locator('#lang').click();
+  await page.locator('#lang-menu [data-lang="en"]').click();
   await expect(page.locator('#intro-tour')).toHaveText('360° View');
 });
 

@@ -11,6 +11,7 @@ import { BLOCK_FACT_IDS, BLOCK_FACTS, factLine } from './block-facts.js';
 import { LOBBY_SHOTS } from './lobby.js';
 import { validAptId, validBlock, validFloor, validLight, validQuality, validView } from './params.js';
 import { PROJECT } from './project.config.js';
+import { bootAttribution, clickIds, fillAttribution, isMarketingParam, restoreAttribution } from './attribution.js';
 
 const BASE = import.meta.env.BASE_URL;
 const $ = (s, r = document) => r.querySelector(s);
@@ -469,10 +470,12 @@ function urlForState() {
     || p.get('apt') || p.get('tower') || p.get('floor') || p.get('filters') === '1'
     || p.get('bg') === 'real' || p.get('webgl') === '0' || p.get('quality') || p.get('light');
   if (renderMode && forces3d) p.set('mode', 'render');
-  // Marketing params must stay on the URL. Bitrix reads utm_*, gclid and fbclid from location.
+  // Marketing params must stay on the URL. Bitrix reads utm_*, gclid, gbraid, wbraid and fbclid from location.
   for (const [key, value] of bootQuery.entries()) {
-    if (key.startsWith('utm_') || key === 'gclid' || key === 'fbclid') p.set(key, value);
+    if (isMarketingParam(key)) p.set(key, value);
   }
+  // First-touch fills any campaign param this landing URL did not already carry.
+  fillAttribution(p);
   const q = p.toString();
   return location.pathname + (q ? `?${q}` : '');
 }
@@ -1578,6 +1581,11 @@ window.addEventListener('b24:form:init', (event) => {
   if (!form) return;
   bitrixLeadForm = form;
   applyBitrixComment(form);
+  // Hidden click-id fields are optional until Bitrix admin adds them to forms 8 and 9.
+  if (typeof form?.setValues !== 'function') return;
+  const values = clickIds();
+  if (!Object.keys(values).length) return;
+  try { form.setValues(values); } catch { /* hidden fields may not exist yet */ }
 });
 window.addEventListener('b24:form:submit', (event) => {
   if (!ownBitrixForm(event)) return;
@@ -1611,6 +1619,9 @@ function mountBitrixForm(slot) {
   [...slot.children].forEach((el) => { if (el.id !== 'lead-sending') el.remove(); });
   bitrixLeadForm = null;
   bitrixFormAttr = attr;
+  // The loader reads location as soon as it runs. Restore first-touch params first,
+  // and leave any attribution value already on this URL alone.
+  restoreAttribution();
   const s = document.createElement('script');
   s.async = true;
   s.setAttribute('data-b24-form', attr);
@@ -2507,6 +2518,8 @@ $('#view-toggle')?.addEventListener('click', () => { if (renderMode) leaveRender
 
 // ---------- boot ----------
 async function boot() {
+  // Before deep-link parsing and before seedHistory rewrites the address.
+  bootAttribution();
   const params = new URLSearchParams(location.search);
   bootQuery = params;
   const lang = params.get('lang');

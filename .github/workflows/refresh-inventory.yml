@@ -15,8 +15,6 @@ name: Refresh inventory from Bitrix
 # The script only calls Bitrix list/get methods.
 
 on:
-  push:
-    branches: [cursor/area-run-12c2]
   schedule:
     # 10:00 and 22:00 Asia/Tbilisi (06:00 and 18:00 UTC), Monday–Saturday. No Sunday.
     - cron: '0 6,18 * * 1-6'

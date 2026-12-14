@@ -2,8 +2,9 @@
 /*
  * Refresh apartment status and price in public/data/apartments.json from the Bitrix24 catalog.
  *
- * Only `status`, `price_usd` and `price_per_m2_usd` (plus the snapshot date and time) change.
- * Geometry, plans, types, areas and positions are never touched. The file's existing
+ * `status`, `price_usd`, `price_per_m2_usd` and `area_m2` (plus the snapshot date and time) change.
+ * Area is the catalog total area (საერთო ფართი, property 84). The old total (property 479) is not used.
+ * Floor 36 is never written. Geometry, plans, types and positions are never touched. The file's existing
  * number spelling is kept (outline values such as -10.0 stay written that way).
  *
  * Sources:
@@ -17,7 +18,8 @@
  * Catalog rule, same as the 2026-12-05 11:55 snapshot: only products whose type is an
  * apartment (ფართის ტიპი = ბინა), matched by floor and number. Every site apartment must
  * match exactly once. Prices are stored only for available apartments. Sold, reserved,
- * NFS and queue apartments have no price. List and get methods only.
+ * NFS and queue apartments have no price. A stored price per m² stays when only the area changes.
+ * List and get methods only.
  * Never call Bitrix from the browser and never commit the webhook URL.
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -37,6 +39,8 @@ export const PROPS = {
   floor: { exact: 'სართული', pattern: /სართულ/i },
   number: { exact: 'ბინის ნომერი', pattern: /ბინის\s*ნომერ/i },
   type: { exact: 'ფართის ტიპი', pattern: /ფართის\s*ტიპ/i },
+  // Total area. Not "ბინის ძველი საერთო ფართი" (property 479) and not the living-area fields.
+  area: { exact: 'საერთო ფართი', id: '84' },
 };
 
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -48,6 +52,12 @@ export const tbilisiTime = () => {
   return `${pick('hour').padStart(2, '0')}:${pick('minute').padStart(2, '0')}`;
 };
 
+const roundArea = (raw) => {
+  if (raw == null || raw === '') return null;
+  const n = Number(String(raw).replace(/\s/g, '').replace(',', '.'));
+  if (!Number.isFinite(n) || !(n > 0)) return null;
+  return Math.round(n * 100) / 100;
+};
 const roundCents = (raw) => {
   const n = Number(String(raw).replace(/\s/g, '').replace(',', '.'));
   if (!Number.isFinite(n)) return null;
@@ -83,6 +93,7 @@ export function applyInventory(input, rows, { date, maxChange = 0.25 } = {}) {
       continue;
     }
     const key = aptKey(floor, number);
+    if (floor === 36) { ignored.push(`${floor}/${number}`); continue; }
     const current = site.get(key);
     if (!current) { ignored.push(`${floor}/${number}`); continue; }
     if (matched.has(key)) { errors.push(`duplicate: ${current.id}`); continue; }
@@ -97,7 +108,9 @@ export function applyInventory(input, rows, { date, maxChange = 0.25 } = {}) {
     const raw = r.price === '' || r.price == null ? null : r.price;
     const cents = raw == null ? null : roundCents(raw);
     if (status === 'available' && !(cents > 0)) { errors.push(`available without price: ${current.id}`); continue; }
-    updates.push({ id: current.id, status, price: cents, raw });
+    const area = roundArea(r.area);
+    if (area == null) { errors.push(`missing area: ${current.id}`); continue; }
+    updates.push({ id: current.id, status, price: cents, raw, area });
   }
   for (const a of site.values()) if (!matched.has(aptKey(a.floor, a.number))) errors.push(`missing in Bitrix: ${a.id}`);
   if (errors.length) return { doc: input, changes: [], errors, ignored };
@@ -109,15 +122,17 @@ export function applyInventory(input, rows, { date, maxChange = 0.25 } = {}) {
     const before = { status: a.status, price: a.price_usd ?? null, area: a.area_m2 };
     let price = u.status === 'available' ? u.price : null;
     if (price != null && sameCents(before.price, u.raw)) price = before.price;
-    if (before.status === u.status && before.price === price) continue;
-    const previousArea = a.area_m2;
+    const areaSame = before.area != null && Math.abs(before.area - u.area) < 0.005;
+    const nextArea = areaSame ? before.area : u.area;
+    if (before.status === u.status && before.price === price && areaSame) continue;
     a.status = u.status;
+    a.area_m2 = nextArea;
     if (price == null) { delete a.price_usd; delete a.price_per_m2_usd; }
     else {
       const previousRate = a.price_per_m2_usd;
       a.price_usd = price;
       // The stored rate is the catalog figure. It is not always price divided by area,
-      // so a cent on the total must not replace it with a recalculated rate.
+      // so a cent on the total, or a new area, must not replace it with a recalculated rate.
       if (before.price > 0 && previousRate > 0) {
         const scaled = Math.round((previousRate * (price / before.price)) * 100) / 100;
         a.price_per_m2_usd = Math.abs(scaled - previousRate) < 0.01 ? previousRate : scaled;
@@ -125,11 +140,8 @@ export function applyInventory(input, rows, { date, maxChange = 0.25 } = {}) {
         a.price_per_m2_usd = Math.round((price / a.area_m2) * 100) / 100;
       }
     }
-    if (a.area_m2 !== previousArea) {
-      return { doc: input, changes: [], errors: [`area changed for ${a.id}`], ignored };
-    }
     if (before.status !== a.status) statusChanges++;
-    changes.push({ id: u.id, from: before, to: { status: a.status, price, area: a.area_m2 } });
+    changes.push({ id: u.id, from: before, to: { status: a.status, price, area: nextArea } });
   }
   if (statusChanges > site.size * maxChange) {
     return {
@@ -196,6 +208,9 @@ export function applyChangesToText(raw, next, changes, stamp) {
     slice = slice.replace(/,"price_usd":-?\d+(?:\.\d+)?/, '').replace(/,"price_per_m2_usd":-?\d+(?:\.\d+)?/, '');
     if (apartment.price_usd != null) {
       slice = `${slice.slice(0, -1)},"price_usd":${JSON.stringify(apartment.price_usd)},"price_per_m2_usd":${JSON.stringify(apartment.price_per_m2_usd)}}`;
+    }
+    if (change.from.area !== apartment.area_m2) {
+      slice = slice.replace(/"area_m2":-?\d+(?:\.\d+)?/, `"area_m2":${JSON.stringify(apartment.area_m2)}`);
     }
     text = text.slice(0, start) + slice + text.slice(end);
   }
@@ -297,6 +312,7 @@ export async function fetchBitrixRows(webhook, { fetchImpl = fetch, sectionNames
       const found = {};
       for (const [field, spec] of Object.entries(PROPS)) {
         const p = findProp(props, spec);
+        if (spec.id && String(p.ID) !== String(spec.id)) throw new Error(`Bitrix property "${spec.exact}" is ${p.ID}, expected ${spec.id}`);
         let values = p.VALUES;
         if (p.PROPERTY_TYPE === 'L' && !values) values = (await call(webhook, 'crm.product.property.get', { id: p.ID }, fetchImpl)).result?.VALUES;
         found[field] = { key: `PROPERTY_${p.ID}`, values };
@@ -311,6 +327,7 @@ export async function fetchBitrixRows(webhook, { fetchImpl = fetch, sectionNames
   const rows = [];
   let products = 0;
   let skippedType = 0;
+  let skippedFloor = 0;
   for (const sectionId of ids) {
     const pageRows = await allPages(webhook, 'crm.product.list', { order: { ID: 'ASC' }, filter: { SECTION_ID: sectionId }, select }, fetchImpl);
     for (const item of pageRows) {
@@ -324,11 +341,12 @@ export async function fetchBitrixRows(webhook, { fetchImpl = fetch, sectionNames
         row[field] = v;
       }
       if (norm(row.type) !== norm(APARTMENT_TYPE)) { skippedType++; continue; }
+      if (Number(row.floor) === 36) { skippedFloor++; continue; }
       rows.push(row);
     }
   }
   if (!rows.length) throw new Error(`no apartments (type ${APARTMENT_TYPE}) in the SAKENI catalog section`);
-  rows.stats = { products, apartments: rows.length, skippedType };
+  rows.stats = { products, apartments: rows.length, skippedType, skippedFloor };
   return rows;
 }
 

@@ -13,7 +13,7 @@ const raw = readFileSync(dataUrl, 'utf8');
 const doc = JSON.parse(raw);
 const LABEL = { available: 'თავისუფალი', reserved: 'დაჯავშნილი', sold: 'გაყიდული', queue: 'ჯავშნის რიგი', nfs: 'NFS' };
 
-const asIs = (source = doc) => source.apartments.map((a) => ({ floor: a.floor, number: a.number, status: LABEL[a.status], price: a.price_usd ?? 0 }));
+const asIs = (source = doc) => source.apartments.map((a) => ({ floor: a.floor, number: a.number, status: LABEL[a.status], price: a.price_usd ?? 0, area: a.area_m2 }));
 
 // Behavior tests use this fixed catalog. The live file changes as apartments sell,
 // and a missing status there must not stop the scheduled refresh.
@@ -159,6 +159,32 @@ test('a same-day status change still writes the snapshot clock', () => {
   assert.match(next.meta.notes[0], new RegExp(`${stamp.date} ${stamp.time}`));
 });
 
+test('total area updates and the stored per-m2 rate stays', () => {
+  const rows = asIs(fix);
+  const row = rows.find((r) => String(r.number) === '1');
+  row.area = 55;
+  const { doc: next, changes, errors } = applyInventory(fix, rows);
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].from.area, 50);
+  assert.equal(changes[0].to.area, 55);
+  const a = next.apartments.find((x) => x.id === 'T-1');
+  assert.equal(a.area_m2, 55);
+  assert.equal(a.price_usd, 100000);
+  assert.equal(a.price_per_m2_usd, 2000);
+});
+
+test('floor 36 penthouses are not added', () => {
+  const rows = asIs(fix);
+  rows.push({ floor: 36, number: 388, status: LABEL.sold, price: 1, area: 178.09 });
+  rows.push({ floor: 36, number: 392, status: LABEL.available, price: 100000, area: 133.91 });
+  const kept = applyInventory(fix, rows);
+  assert.deepEqual(kept.errors, []);
+  assert.equal(kept.changes.length, 0);
+  assert.equal(kept.doc.apartments.some((a) => a.floor === 36 || Number(a.number) === 388 || Number(a.number) === 392), false);
+  assert.deepEqual(kept.ignored, ['36/388', '36/392']);
+});
+
 test('refuses a missing apartment, and ignores a catalog apartment that is not on the site', () => {
   const missing = applyInventory(doc, asIs().slice(1));
   assert.match(missing.errors.join(), /missing in Bitrix/);
@@ -199,10 +225,13 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
     { ID: 79, NAME: 'სართული', PROPERTY_TYPE: 'N' },
     { ID: 82, NAME: 'ბინის ნომერი', PROPERTY_TYPE: 'S' },
     { ID: 90, NAME: 'ფართის ტიპი', PROPERTY_TYPE: 'L' },
+    { ID: 84, NAME: 'საერთო ფართი', PROPERTY_TYPE: 'N' },
+    { ID: 479, NAME: 'ბინის ძველი საერთო ფართი', PROPERTY_TYPE: 'S' },
   ];
   const products = [
-    { ID: 1, PRICE: '130620.50', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '401' } },
-    { ID: 2, PRICE: '10', CURRENCY_ID: 'USD', PROPERTY_76: { value: '302' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '402' } },
+    { ID: 1, PRICE: '130620.50', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '401' }, PROPERTY_84: { value: '50.50' }, PROPERTY_479: { value: '51' } },
+    { ID: 2, PRICE: '10', CURRENCY_ID: 'USD', PROPERTY_76: { value: '302' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '402' }, PROPERTY_84: { value: '13' } },
+    { ID: 3, PRICE: '872670', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '36' }, PROPERTY_82: { value: '388' }, PROPERTY_90: { value: '401' }, PROPERTY_84: { value: '178.09' } },
   ];
   const fetchImpl = async (url, init) => {
     const method = url.split('/').pop().replace('.json', '');
@@ -220,17 +249,18 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
       assert.ok(body.filter.SECTION_ID === '70' || body.filter.SECTION_ID === '71');
       if (body.filter.SECTION_ID === '70') result = { result: [] };
       else if (!body.start) result = { result: [products[0]], next: 50 };
-      else result = { result: [products[1]] };
+      else result = { result: [products[1], products[2]] };
     } else {
       throw new Error(`unexpected ${method}`);
     }
     return { ok: true, json: async () => result };
   };
   const rows = await fetchBitrixRows('https://crm.biograpi.ge/rest/1/secret/', { fetchImpl });
-  assert.deepEqual(rows.map(({ floor, number, status, price, type }) => ({ floor, number, status, price, type })), [
-    { floor: '8', number: '1', status: 'თავისუფალი', price: '130620.50', type: 'ბინა' },
+  assert.deepEqual(rows.map(({ floor, number, status, price, type, area }) => ({ floor, number, status, price, type, area })), [
+    { floor: '8', number: '1', status: 'თავისუფალი', price: '130620.50', type: 'ბინა', area: '50.50' },
   ]);
   assert.equal(rows.stats.skippedType, 1);
+  assert.equal(rows.stats.skippedFloor, 1);
   assert.ok(calls.every((m) => /\.(list|get)$/.test(m)), `only read calls: ${calls}`);
   assert.equal(calls.includes('crm.product.add'), false);
 });

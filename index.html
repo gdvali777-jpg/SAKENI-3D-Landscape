@@ -30,19 +30,19 @@
           document.documentElement.classList.add('overview-shut');
       } catch (e) {}
       var q = location.search;
-      var bl = (q.match(/(?:^|[?&])lang=(ka|en|ru|he|ar)(?:&|$)/) || [])[1];
+      var bl = (q.match(/(?:^|[?&])lang=(ka|en|ru|he)(?:&|$)/) || [])[1];
       if (!bl) {
         try {
           var saved = localStorage.getItem('sakeni-lang');
-          if (saved === 'ka' || saved === 'en' || saved === 'ru' || saved === 'he' || saved === 'ar') bl = saved;
+          if (saved === 'ka' || saved === 'en' || saved === 'ru' || saved === 'he') bl = saved;
           else {
             var nl = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-            bl = /^ru\b/i.test(nl) ? 'ru' : /^(he|iw)\b/i.test(nl) ? 'he' : /^ar\b/i.test(nl) ? 'ar' : '';
+            bl = /^ru\b/i.test(nl) ? 'ru' : /^(he|iw)\b/i.test(nl) ? 'he' : '';
           }
         } catch (e) { bl = ''; }
       }
       if (bl && bl !== 'ka') document.documentElement.lang = bl;
-      if (bl === 'he' || bl === 'ar') document.documentElement.dir = 'rtl';
+      if (bl === 'he') document.documentElement.dir = 'rtl';
       var explicitRender = /(?:^|[?&])(?:view=render|mode=render)(?:&|$)/.test(q);
       var deep3d = /(?:^|[?&])view=3d(?:&|$)/.test(q)
         || /(?:^|[?&])(?:apt|tower|floor)=[^&]/.test(q)

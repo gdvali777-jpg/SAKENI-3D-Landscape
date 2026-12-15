@@ -13,7 +13,8 @@ test('the language chip opens a menu with Georgian, English and Russian', async 
   await page.locator('#lang').click();
   const menu = page.locator('#lang-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('button')).toHaveText(['ქართული', 'English', 'Русский', 'עברית', 'العربية']);
+  await expect(menu.locator('button')).toHaveText(['ქართული', 'English', 'Русский', 'עברית']);
+  await expect(menu.locator('[data-lang="ar"]')).toHaveCount(0);
   const box = await menu.boundingBox();
   const vp = page.viewportSize();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -52,19 +53,19 @@ test.describe('a browser set to Russian', () => {
   });
 });
 
-test('Hebrew and Arabic read right to left', async ({ page }) => {
+test('Hebrew reads right to left, and Arabic is not offered', async ({ page }) => {
   await open(page, 'view=3d&lang=he');
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('#lang')).toHaveText('HE');
   await expect(page.locator('#start')).toHaveText('מצאו דירה');
   await page.locator('#lang').click();
-  await page.locator('#lang-menu [data-lang="ar"]').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('#start')).toHaveText('ابحث عن شقة');
-  await page.locator('#lang').click();
+  await expect(page.locator('#lang-menu [data-lang="ar"]')).toHaveCount(0);
   await page.locator('#lang-menu [data-lang="ka"]').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.goto('/?view=3d&lang=ar');
+  await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('done'), null, { timeout: 60_000 });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ka');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });
 
@@ -79,9 +80,9 @@ test.describe('a browser set to Hebrew', () => {
 
 test.describe('a browser set to Arabic', () => {
   test.use({ locale: 'ar' });
-  test('opens in Arabic', async ({ page }) => {
+  test('opens in Georgian while Arabic is switched off', async ({ page }) => {
     await open(page);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(page.locator('#start')).toHaveText('ابحث عن شقة');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ka');
+    await expect(page.locator('#start')).toHaveText('აირჩიე ბინა');
   });
 });

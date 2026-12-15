@@ -348,7 +348,9 @@ export const STRINGS = {
     poiCat: { park: 'Парк', metro: 'Метро', school: 'Учёба', bus: 'Остановка', health: 'Клиника', bank: 'Банк', shop: 'Супермаркет', pharmacy: 'Аптека', kinder: 'Детский сад', church: 'Церковь' },
   },
 };
-export const LANGS = ['ka', 'en', 'ru', 'he', 'ar'];
+// Arabic copy stays in this file and in i18n-rtl.js. Set this to true to show it again.
+export const AR_ENABLED = false;
+export const LANGS = ['ka', 'en', 'ru', 'he', ...(AR_ENABLED ? ['ar'] : [])];
 export { RTL_LANGS };
 STRINGS.he = fromEnglish('he', STRINGS.en);
 STRINGS.ar = fromEnglish('ar', STRINGS.en);
@@ -359,7 +361,7 @@ export function browserLang(nav = typeof navigator === 'undefined' ? null : navi
   const first = (nav && ((nav.languages && nav.languages[0]) || nav.language)) || '';
   if (/^ru\b/i.test(first)) return 'ru';
   if (/^(he|iw)\b/i.test(first)) return 'he';
-  if (/^ar\b/i.test(first)) return 'ar';
+  if (AR_ENABLED && /^ar\b/i.test(first)) return 'ar';
   return 'ka';
 }
 function storedLang() {

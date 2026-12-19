@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { applyInventory, applyChangesToText, fetchBitrixRows, READ_METHODS } from '../../scripts/refresh-inventory.mjs';
+import { applyInventory, applyChangesToText, fetchBitrixRows, READ_METHODS, parsePerM2, findPerM2Property } from '../../scripts/refresh-inventory.mjs';
 
 const scriptUrl = new URL('../../scripts/refresh-inventory.mjs', import.meta.url);
 const dataUrl = new URL('../../public/data/apartments.json', import.meta.url);
@@ -71,6 +71,82 @@ test('unchanged catalog: no changes and the file text is not rewritten', () => {
   assert.deepEqual(errors, []);
   assert.equal(changes.length, 0);
   assert.equal(JSON.stringify(next), JSON.stringify(fix));
+});
+
+test('a reserved apartment that becomes available keeps the Bitrix living per-m2 price', () => {
+  const rows = asIs(fix);
+  const reserved = rows.find((r) => String(r.number) === '4');
+  reserved.status = LABEL.available;
+  reserved.price = 277058.8;
+  reserved.area = 100.16;
+  reserved.perM2 = '2990|';
+  const { doc: next, changes, errors } = applyInventory(fix, rows, { date: '2030-01-01', maxChange: 1 });
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  const freed = next.apartments.find((a) => a.id === 'T-4');
+  assert.equal(freed.status, 'available');
+  assert.equal(freed.price_usd, 277058.8);
+  assert.equal(freed.area_m2, 100.16);
+  assert.equal(freed.price_per_m2_usd, 2990);
+  assert.notEqual(freed.price_per_m2_usd, Math.round((277058.8 / 100.16) * 100) / 100);
+});
+
+test('a total-price change still stores the Bitrix living per-m2 price', () => {
+  const target = fix.apartments.find((a) => a.id === 'T-5');
+  const rows = asIs(fix);
+  const row = rows.find((r) => r.floor === target.floor && String(r.number) === String(target.number));
+  row.price = 293470.6;
+  row.perM2 = 3015;
+  const { doc: next, changes, errors } = applyInventory(fix, rows);
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  const a = next.apartments.find((x) => x.id === target.id);
+  assert.equal(a.price_usd, 293470.6);
+  assert.equal(a.price_per_m2_usd, 3015);
+});
+
+test('a stale blended per-m2 is corrected even when status and total price are unchanged', () => {
+  const stale = structuredClone(fix);
+  const apt = stale.apartments.find((a) => a.id === 'T-1');
+  apt.area_m2 = 100.16;
+  apt.price_usd = 277058.8;
+  apt.price_per_m2_usd = 2766.16;
+  const rows = asIs(stale);
+  const row = rows.find((r) => String(r.number) === '1');
+  row.perM2 = 2990;
+  const { doc: next, changes, errors } = applyInventory(stale, rows, { date: '2030-01-01' });
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  assert.equal(next.apartments.find((a) => a.id === 'T-1').price_per_m2_usd, 2990);
+  assert.equal(next.apartments.find((a) => a.id === 'T-1').price_usd, 277058.8);
+});
+
+test('without a Bitrix per-m2 field, an unchanged available price keeps the stored living rate', () => {
+  const rows = asIs(fix);
+  const { changes, errors, doc: next } = applyInventory(fix, rows);
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 0);
+  assert.equal(next.apartments.find((a) => a.id === 'T-1').price_per_m2_usd, 2000);
+});
+
+test('parsePerM2 reads Bitrix values and findPerM2Property prefers the living field', () => {
+  assert.equal(parsePerM2('2200|'), 2200);
+  assert.equal(parsePerM2('2200|1100'), 2200);
+  assert.equal(parsePerM2({ value: '2355' }), 2355);
+  assert.equal(parsePerM2('2990|'), 2990);
+  assert.equal(parsePerM2(''), null);
+  const picked = findPerM2Property([
+    { ID: 87, NAME: 'საზაფხულო ფასი მ²' },
+    { ID: 85, NAME: 'ფასი მ²' },
+    { ID: 90, NAME: 'სხვა' },
+  ]);
+  assert.equal(picked.ID, 85);
+  const byName = findPerM2Property([
+    { ID: 12, NAME: 'საზაფხულო ფასი მ²' },
+    { ID: 13, NAME: 'საცხოვრებელი ფასი მ²' },
+  ]);
+  assert.equal(byName.ID, 13);
+  assert.equal(findPerM2Property([{ ID: 1, NAME: 'სტატუსი' }]), null);
 });
 
 test('status and price change; cents stay; no price on sold, reserved, queue or nfs', () => {
@@ -226,10 +302,12 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
     { ID: 82, NAME: 'ბინის ნომერი', PROPERTY_TYPE: 'S' },
     { ID: 90, NAME: 'ფართის ტიპი', PROPERTY_TYPE: 'L' },
     { ID: 84, NAME: 'საერთო ფართი', PROPERTY_TYPE: 'N' },
+    { ID: 85, NAME: 'ფასი მ²', PROPERTY_TYPE: 'N' },
+    { ID: 87, NAME: 'საზაფხულო ფასი მ²', PROPERTY_TYPE: 'N' },
     { ID: 479, NAME: 'ბინის ძველი საერთო ფართი', PROPERTY_TYPE: 'S' },
   ];
   const products = [
-    { ID: 1, PRICE: '130620.50', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '401' }, PROPERTY_84: { value: '50.50' }, PROPERTY_479: { value: '51' } },
+    { ID: 1, PRICE: '130620.50', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '401' }, PROPERTY_84: { value: '50.50' }, PROPERTY_85: { value: '2990|' }, PROPERTY_87: { value: '2310|' }, PROPERTY_479: { value: '51' } },
     { ID: 2, PRICE: '10', CURRENCY_ID: 'USD', PROPERTY_76: { value: '302' }, PROPERTY_79: { value: '8' }, PROPERTY_82: { value: '1' }, PROPERTY_90: { value: '402' }, PROPERTY_84: { value: '13' } },
     { ID: 3, PRICE: '872670', CURRENCY_ID: 'USD', PROPERTY_76: { value: '301' }, PROPERTY_79: { value: '36' }, PROPERTY_82: { value: '388' }, PROPERTY_90: { value: '401' }, PROPERTY_84: { value: '178.09' } },
   ];
@@ -256,8 +334,8 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
     return { ok: true, json: async () => result };
   };
   const rows = await fetchBitrixRows('https://crm.biograpi.ge/rest/1/secret/', { fetchImpl });
-  assert.deepEqual(rows.map(({ floor, number, status, price, type, area }) => ({ floor, number, status, price, type, area })), [
-    { floor: '8', number: '1', status: 'თავისუფალი', price: '130620.50', type: 'ბინა', area: '50.50' },
+  assert.deepEqual(rows.map(({ floor, number, status, price, type, area, perM2 }) => ({ floor, number, status, price, type, area, perM2 })), [
+    { floor: '8', number: '1', status: 'თავისუფალი', price: '130620.50', type: 'ბინა', area: '50.50', perM2: 2990 },
   ]);
   assert.equal(rows.stats.skippedType, 1);
   assert.equal(rows.stats.skippedFloor, 1);
